@@ -239,7 +239,7 @@ function terrain() {
     exN++;
     const w = await page.evaluate((label) => {
       const g = window.__g, e = g.bigmap.events.find((q) => q.name === label);
-      if (!e) return { missing: label, names: g.bigmap.events.map((q) => q.name).filter((n) => /駅|武道館/.test(n)).slice(-12) };
+      if (!e) return { missing: label, names: g.bigmap.events.map((q) => q.name).filter((n) => /駅|武道館|SHELTER/.test(n)).slice(-12) };
       g.bigmap.show(0, 0); g.bigmap.onWarp(e.x, e.z);
       return { name: e.name, x: e.x, z: e.z };
     }, ex.label);

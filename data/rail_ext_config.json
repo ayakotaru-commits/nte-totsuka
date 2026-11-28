@@ -46,7 +46,11 @@
         {"name": "神泉", "kana": "しんせん", "roman": "Shinsen", "lat": 35.657218, "lon": 139.693287, "city": "東京都", "ward": "渋谷区", "length": 120, "platforms": [{"line": "inokashira", "type": "side", "width": 7}]},
         {"name": "駒場東大前", "kana": "こまばとうだいまえ", "roman": "Komaba-todaimae", "lat": 35.658678, "lon": 139.684395, "city": "東京都", "ward": "目黒区", "length": 120},
         {"name": "池ノ上", "kana": "いけのうえ", "roman": "Ikenoue", "lat": 35.660446, "lon": 139.673401, "city": "東京都", "ward": "世田谷区", "length": 120},
-        {"name": "下北沢", "kana": "しもきたざわ", "roman": "Shimokitazawa", "lat": 35.661693, "lon": 139.666310, "city": "東京都", "ward": "世田谷区", "length": 120}
+        {"name": "下北沢", "kana": "しもきたざわ", "roman": "Shimokitazawa", "lat": 35.661693, "lon": 139.666310, "city": "東京都", "ward": "世田谷区", "length": 120,
+         "exits": [
+           {"label": "下北沢駅（西口）", "lat": 35.661595, "lon": 139.665630, "look": [35.661693, 139.666310], "_doc": "井の頭線のホームの西の端 (吉祥寺寄り) の道路。ホームの方を向く。位置は平面図 (ホーム・道路・建物) からの推定"},
+           {"label": "下北沢駅（中央口）", "lat": 35.661770, "lon": 139.666887, "look": [35.661693, 139.666310], "_doc": "井の頭線のホームの東の端 (渋谷寄り)。小田急の地上線の跡地 (下北線路街) の西側の道路。位置は平面図からの推定"},
+           {"label": "下北沢 SHELTER（北沢2-6-10 仙田ビル B1）", "lat": 35.661447, "lon": 139.669603, "look": [35.661472, 139.669540], "_doc": "SHELTER (地下 1 階のライブハウス) のあるビルの前の道路。住所の位置 (国土地理院の住所検索 35.661472, 139.66954。PLATEAU の建物 1 棟の中) からいちばん近い道路の点。入口の向きは未確認。中は作らない"}]}
       ]}
   ],
   "_doc": "線路の延長の設定 (tools/rail_ext.py が読む)。edge = 地図のどちらの端から延ばすか (north / south)。stations = 途中・先の駅 (緯度経度はホームの中央の目安。lines = 止まる線、ward = 駅のある区 (画面の左上の表示)、platform = ホームの形 (island = lines[0] の上下線の間の島式 1 面。昔の書き方)、platforms = ホームを複数書くとき [{line, type: island (その線の上下線の間) | outer (その線の上下線それぞれの外側の隣の線路との間。1 つで 2 面), length?, lat?/lon? (ホームの中央。無ければ駅の位置)}]。platforms があれば platform は使わない)。beyond = 最後の駅の先に延ばす長さ (m)。line_end = {線名: 駅名} (その線だけ、その駅の先 beyond m で切る)。platforms の type には inner (outer の反対 = 反対の向きの線の側の隣の線路との間) もあり、only (west / east / north / south) でその側の 1 本だけにできる。city = 市・都 (無ければ横浜市)。via = 通る点 [{line, side (その線の上下線のうちどちらの側の道筋か: west / east / north / south), lat, lon}] (分かれ道の多い大きい駅で、正しい番線を通すため。点の 1.5 km 手前から、線路のつながりの最短の道でその点の 3 m 以内を通る線へ)。駅を足すときは README の「線路の延長」と .claude/skills/rail-extension を見る",
