@@ -480,6 +480,7 @@ def station_exits(st):
 def build_station(st, ext_routes, tracks, grid):
     """駅 st (設定) のホーム (複数)。platforms の 1 つずつ:
     island = 線 line の上下線の間の島式 1 面 (東戸塚・保土ケ谷・横浜の横須賀線)
+    side   = 相対式: 線 line の上下線それぞれの外側に、線路から width m (設定) の片面ホーム (神泉。隣の線路を探さない。outer と同じ処理で width を固定)
     outer  = 線 line の上下線それぞれの外側 (反対の向きの線と逆の側) の、隣の線路 (待避線など。電車は走らない) との間の島式 1 面ずつ
              (横浜の東海道線: 本線の 6・7 番線は隣り合い、ホームは 5・6 番線の間と 7・8 番線の間)"""
     cx, cz = to_local(st["lat"], st["lon"])
@@ -496,7 +497,7 @@ def build_station(st, ext_routes, tracks, grid):
             pf = island_between(st, spec, yk[0], yk[1], px, pz)
             if pf:
                 plats.append(pf)
-        elif typ in ("outer", "inner"):
+        elif typ in ("outer", "inner", "side"):
             for A, O in ((yk[0], yk[1]), (yk[1], yk[0])):
                 if spec.get("only") and not side_is(spec["only"], A, O, px, pz):
                     continue
@@ -597,14 +598,17 @@ def outer_platform(st, spec, A, O, cx, cz, tracks, grid, inner=False):
         w = (-t[1], t[0])
         if ((o[0] - a[0]) * w[0] + (o[1] - a[1]) * w[1] > 0) != inner:   # O のある側の反対が外側 (inner なら O の側)
             w = (t[1], -t[0])
-        raw.append((k, a, w, side_track(tracks, grid, a, t, w)))
+        if spec.get("width"):   # 相対式 (side): 隣の線路を探さず、線路から固定の幅のホーム
+            raw.append((k, a, w, (spec["width"], None)))
+        else:
+            raw.append((k, a, w, side_track(tracks, grid, a, t, w)))
     gaps = sorted(r[3][0] for r in raw if r[3])
     if len(gaps) < len(raw) * 0.6:
         print(f"  {st['name']}駅: {spec['line']} route {A['route']} の{'内' if inner else '外'}側に隣の線路が見つからない ({len(gaps)}/{len(raw)})。このホームを作らない")
         return None
     g = gaps[len(gaps) // 2]
     print(f"  {st['name']}駅: {spec['line']} route {A['route']} の{'内' if inner else '外'}側の隣の線路まで {g:.1f} m (見つかった点 {len(gaps)}/{len(raw)})")
-    if not 7 < g < 20:
+    if not spec.get("width") and not 7 < g < 20:
         print("    島式ホームにしては間が狭すぎる・広すぎる。このホームを作らない")
         return None
     pairs = []
