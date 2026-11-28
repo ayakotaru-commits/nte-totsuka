@@ -54,6 +54,25 @@
       "via": [
         { "line": "tokaido", "side": "east", "lat": 35.628449, "lon": 139.739484, "_doc": "品川駅の下り 12 番線 (自動でたどると 8 番線に入る)" }
       ]
+    },
+    {
+      "edge": "south",
+      "beyond": 700,
+      "stations": [
+        {
+          "name": "大船", "kana": "おおふな", "roman": "Ofuna",
+          "lat": 35.355226, "lon": 139.531383,
+          "lines": ["tokaido", "yokosuka"],
+          "platforms": [
+            { "line": "tokaido", "type": "outer", "only": "west", "_doc": "東海道線 1・2 番線のホーム (断面: 軌道 -0.2 | 9.6 m。9.6 が下り本線)" },
+            { "line": "tokaido", "type": "inner", "only": "east", "_doc": "東海道線 3・4 番線のホーム (断面: 軌道 13.7 | 24.1 m。24.1 が本線)" },
+            { "line": "yokosuka", "type": "outer", "only": "west", "_doc": "横須賀線 5・6 番線のホーム (断面: 軌道 27.8 | 39.4 m。39.4 が本線)" },
+            { "line": "yokosuka", "type": "inner", "only": "east", "_doc": "横須賀線 7・8 番線のホーム (断面: 軌道 44.2 | 54.1 m。54.1 が本線)" }
+          ],
+          "length": 310, "city": "鎌倉市",
+          "_doc": "島式 5 面 10 線 (9・10 は根岸線で道筋なし)。位置は --find の「駅部分」の中央。ランドマーク (大船観音) の最寄り駅"
+        }
+      ]
     }
   ]
 }
