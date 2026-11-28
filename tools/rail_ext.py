@@ -699,13 +699,17 @@ def state_flags(P, lines, rtcode, states):
     return out
 
 
-def own_profile(P, lines, depths, rtcode="JR", viaduct=0.0):
+def own_profile(P, lines, depths, rtcode="JR", viaduct=0.0, not_ug=()):
     """新しい線のレールの上面の高さと、トンネルの中か (点ごと)。鉄道中心線が「地下」の所は、地面から depths[k] m 下 (駅の depth を
     線路に沿って直線で補間)。それ以外は profile() と同じ (地形 + 0.55 m、橋は両端を直線で)。viaduct (m) があれば、「橋・高架」の所は
     さらにその高さだけ上げる (京葉線の高架。段階 3b)。最後に勾配を UG_GRADE までにする
     (下へ包む = 地下の深い所はそのまま、浅くなる所・高架の始まりは勾配の分だけ手前から上がる)"""
     surf, _ = profile(P, lines)
     ug = state_flags(P, lines, rtcode, ("地下",))
+    for nx, nz, nr in not_ug:   # 地下でない所 (設定の not_ug。交差する別の会社の地下線を拾った所。下北沢の小田急)
+        for k, (x, z) in enumerate(P):
+            if math.hypot(x - nx, z - nz) < nr:
+                ug[k] = False
     if viaduct:
         hi = state_flags(P, lines, rtcode, ("橋・高架",))
         surf = [v + viaduct if hi[k] and not ug[k] else v for k, v in enumerate(surf)]
@@ -816,7 +820,8 @@ def build_own_line(L, tracks, grid, lines):
                     if ka <= k <= kb:
                         dep.append(da + (db - da) * (k - ka) / max(1, kb - ka))
                         break
-        y, tun = own_profile(P, lines, dep, L.get("rtcode", "JR"), L.get("viaduct", 0.0))
+        y, tun = own_profile(P, lines, dep, L.get("rtcode", "JR"), L.get("viaduct", 0.0),
+                             [(*to_local(v["lat"], v["lon"]), v["r"]) for v in L.get("not_ug", [])])
         if d == "in":
             P, y, tun = P[::-1], y[::-1], tun[::-1]
         routes.append({"route": None, "own": L["id"], "line": L["id"], "dir": d, "at": "own", "P": P, "y": y, "tunnel": tun, "ug": tun})
