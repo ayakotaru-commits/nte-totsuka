@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { setTerrainExt } from '../terrain.js';
 import { buildStation } from './station.js';
 import { buildStationSite, siteCut, siteBlocked } from './stationsite.js';
+import { buildLandmarks } from './landmark.js';
 import { canvasTexture } from './util.js';
 import { budokanRoof } from './budokanroof.js';
 import { releaseGeometryAfterUpload } from '../lowmem.js';
@@ -671,6 +672,8 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
     // 駅舎と駅前 (site。舞浜: 高架の下の改札・ホームへの階段・北口の建物・デッキ・広場)。駅ごとに 1 回 (最初のホームのとき)
     if (st.site && pi === 0) group.add(buildStationSite(st, world));
   });
+  // 地図の外のランドマーク (index.json の landmarks。大船観音。detail/landmark.js)
+  if (ext.landmarks && ext.landmarks.length) group.add(buildLandmarks(ext.landmarks, world));
 
   // 地下の駅の箱の形: 両側の壁 (タイルの腰壁と白い壁)、天井、床、両端の壁 (トンネルの口は抜く)、天井の照明の帯
   function boxMesh(b, st) {

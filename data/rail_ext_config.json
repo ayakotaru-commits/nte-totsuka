@@ -34,6 +34,10 @@
     {"name": "浦安市 (舞浜)", "lon_min": 139.8755, "keep": {"line": "keiyo", "side": "left"},
      "_doc": "PLATEAU の無い浦安市 (2026-11 に geospatial.jp で確かめた。千葉県は千葉・木更津・茂原・柏・八千代・多古だけ) は、国土地理院ベクトルタイルの建物の輪郭に、種類からの推定の高さ (rail_ext.py の GSI_BLD_H)。lon_min = 旧江戸川の東 (浦安市の側)。keep = 京葉線の下りの進む向きの左 (北の住宅地) だけ。海側 (南) のテーマパーク・ホテルの区域は作らない"}
   ],
+  "landmarks_doc": "landmarks = 地図の外のランドマーク (駅に付かない建物。tools/rail_ext.py の landmark_frames → index.json の landmarks → public/src/detail/landmark.js が look の名前の形を描く)。lat/lon = 足元の緯度経度、toward = 向く先の緯度経度 (または yaw_deg)、clear = この半径 (m) の中の PLATEAU の建物を除く、clear_trees = この半径の中の木を除く、look = 外観の名前 (landmark.js の LOOKS)",
+  "landmarks": [
+    {"name": "大船観音", "look": "ofuna_kannon", "lat": 35.35297, "lon": 139.52842, "toward": [35.355226, 139.531383], "clear": 16, "clear_trees": 22}
+  ],
   "extensions": [
     {
       "edge": "north",

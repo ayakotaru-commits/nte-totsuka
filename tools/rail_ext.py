@@ -1002,6 +1002,7 @@ def main(routes_only=None):
         print(f"  高架の橋脚 {len(piers)} 本、掘割の点 {len(cuts_pts)}")
     # 駅舎・駅前 (設定の site。舞浜): 駅の向きの座標 (frame) と地面の高さを決め、その範囲の橋脚を除く (駅舎の柱は railext の駅舎が描く)
     sites = site_frames(stations)
+    lmarks = landmark_frames(cfg.get("landmarks", []))   # 地図の外のランドマーク (設定の landmarks。大船観音)
     if sites:
         n0 = len(piers)
         piers = [q for q in piers if not any(site_in(f, q[0], q[2], "under") for f in sites)]
@@ -1150,6 +1151,10 @@ def main(routes_only=None):
         n0 = len(buildings)
         buildings = [b for b in buildings if not any(site_in(f, sum(q[0] for q in b[0]) / len(b[0]), sum(q[1] for q in b[0]) / len(b[0]), "clear") for f in sites)]
         print(f"  駅舎・駅前の範囲の建物を除いた: {n0 - len(buildings)} 棟")
+    if lmarks:
+        n0 = len(buildings)
+        buildings = [b for b in buildings if not any(landmark_in(m, sum(q[0] for q in b[0]) / len(b[0]), sum(q[1] for q in b[0]) / len(b[0]), "clear") for m in lmarks)]
+        print(f"  ランドマークの範囲の建物を除いた: {n0 - len(buildings)} 棟")
     print(f"建物: {len(buildings)}")
 
     # ---------- 道路 (国土地理院の道路中心線。高架は除く。線路の近くで、地図の外だけ) ----------
@@ -1224,6 +1229,8 @@ def main(routes_only=None):
                 continue
             if sites and any(site_in(f, x, z, "clear", 3.0) for f in sites):
                 continue
+            if lmarks and any(landmark_in(m, x, z, "clear_trees") for m in lmarks):
+                continue
             v = dem(x, z)
             trees.append([round(x, 1), round(v or 0, 1), round(z, 1), round(0.75 + (hsh % 53) / 53 * 0.6, 2)])
     print(f"木: {len(trees)}")
@@ -1290,6 +1297,7 @@ def main(routes_only=None):
         "source": "国土地理院ベクトルタイル・標高タイル、国土交通省 PLATEAU 横浜市 (2024)・鎌倉市 (2024)・川崎市 (2022)・東京都 23 区 (2020)",
         "routes": out_routes, "stations": stations, "terrain": terrain, "coarse": coarse, "buildings": buildings,
         "poles": poles, "roads": out_roads, **({"walks": out_walks} if out_walks else {}), "trees": trees, "portals": portals, **({"piers": piers} if piers else {}),
+        **({"landmarks": lmarks} if lmarks else {}),
         **({"lines": {L["id"]: {k: L[k] for k in ("name", "band", "cars", "period", "phase", "dirs") if k in L} for L in cfg["lines"]}} if cfg.get("lines") else {}),
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"-> {OUT} ({OUT.stat().st_size / 1e6:.2f} MB)")
@@ -1503,6 +1511,31 @@ def site_frames(stations):
         out.append(f)
         print(f"  {st['name']}: 駅舎・駅前 (地面 {f['gy']} m、ホーム {f['py']} m)")
     return out
+
+
+def landmark_frames(lms):
+    """設定の landmarks (地図の外のランドマーク。大船観音): 位置 (lat, lon → x, z)・地面の高さ gy (足元の半径 6 m の標高の中央値)・
+    向き yaw (toward の緯度経度の方を向く。x, z 平面で atan2(dx, dz)) を決めて返す (index.json の landmarks)。
+    clear (m) の中の建物、clear_trees (m) の中の木を rail_ext が除く (landmark_in)"""
+    out = []
+    for lm in lms:
+        x, z = to_local(lm["lat"], lm["lon"])
+        hs = sorted(dem0(x + dx, z + dz) for dx in range(-6, 7, 3) for dz in range(-6, 7, 3))
+        m = {"name": lm["name"], "look": lm["look"], "x": round(x, 2), "z": round(z, 2), "gy": round(hs[len(hs) // 2], 2),
+             "clear": lm.get("clear", 15.0), "clear_trees": lm.get("clear_trees", 20.0)}
+        if "toward" in lm:
+            tx, tz = to_local(*lm["toward"])
+            m["yaw"] = round(math.atan2(tx - x, tz - z), 4)
+        else:
+            m["yaw"] = round(math.radians(lm.get("yaw_deg", 0)), 4)
+        out.append(m)
+        print(f"  ランドマーク {m['name']}: x {m['x']}, z {m['z']}, 地面 {m['gy']} m, 向き {math.degrees(m['yaw']):.0f}°")
+    return out
+
+
+def landmark_in(m, x, z, key):
+    """(x, z) がランドマークの範囲 (半径 m[key]) の中か"""
+    return math.hypot(x - m["x"], z - m["z"]) <= m[key]
 
 
 def site_in(f, x, z, key, pad=0.0):

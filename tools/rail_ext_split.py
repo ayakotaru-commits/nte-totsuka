@@ -239,6 +239,8 @@ def write(E):
     }
     if E.get("lines"):   # 新しい線 (京葉線など) の名前・帯の色・両数・周期・向きの名前 (detail/trains.js・ride.js)
         index["lines"] = E["lines"]
+    if E.get("landmarks"):
+        index["landmarks"] = E["landmarks"]
     ip = OUT_DIR / "index.json"
     ip.write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     tot = sum(q[2] for q in lst)
