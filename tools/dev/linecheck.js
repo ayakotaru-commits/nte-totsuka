@@ -93,7 +93,7 @@ function terrain() {
     return { n: rs.length, routes: rs.map((r) => ({ dir: r.dir, name: r.dirName, rest: r.rest, term: r.term, len: Math.round(r.len), stops: r.stops.map((q) => q.name + '@' + Math.round(q.s)), run: Math.round(r.run), m: r.m, ug: r.ug.length })),
       plats: R.plats.filter((p) => p.routes.some((x) => x.r.line === LINE)).map((p) => p.name + '|' + p.sub + ' ' + p.routes.map((x) => x.r.dir).join(',')) };
   }, LINE);
-  check(`${LINE}: 道筋が 2 本 (下り・上り)、駅ごとに両方が止まる`, info.n === 2 && info.plats.length >= 2 && info.plats.every((p) => /out/.test(p) && /in/.test(p)), info);
+  check(`${LINE}: 道筋が 2 本 (下り・上り)、駅ごとに両方が止まる`, info.n === 2 && info.plats.length >= 2 && [...new Set(info.plats.map((p) => p.split('|')[0]))].every((n) => ['out', 'in'].every((d) => info.plats.some((p) => p.startsWith(n + '|') && p.split(' ')[1].split(',').includes(d)))), info);   // 駅名ごとに、ホームのどれかで両方向が止まる (相対式の神泉は上り・下りが別ホーム)
   const outStops = info.routes.find((r) => r.dir === 'out').stops.map((q) => q.split('@')[0]), [S0, S1] = outStops, SL = outStops[outStops.length - 1];
   // 1. 地図の印 → 最初の駅 (東京の京葉線ホーム) へワープ。地下のホームの上に立つ (地上へ飛び出さない)
   const warp = await page.evaluate(([S0, LINE]) => {
