@@ -513,8 +513,8 @@ async function main() {
           $('place').textContent = (q ? q.name.replace(/（.*?）/, '') : park.name) + ' 付近';
           $('area').textContent = '浦安市 ' + park.name;
         } else {
-          const st = sts.find((q) => dist(q) < 400);
           const nearest = sts.reduce((a, q) => (!a || dist(q) < dist(a) ? q : a), null);
+          const st = nearest && dist(nearest) < 400 ? nearest : null;   // 400 m 以内の駅のうちいちばん近いもの (下北沢 SHELTER の前は 下北沢 302 m・池ノ上 365 m。最初に見つけた駅だと池ノ上になった)
           $('place').textContent = st ? st.name + '駅 付近' : '線路沿い';
           // 市・区は駅ごと (rail_ext_config.json の city・ward)。駅の間は、いちばん近い駅の市だけ
           $('area').textContent = st ? (st.city || '横浜市') + (st.ward || '') : (nearest && nearest.city) || '横浜市';
