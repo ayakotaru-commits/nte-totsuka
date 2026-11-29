@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { shrinkTextures } from './lowmem.js';
 import { samplePose, trailOn, LEGS, LEGS_UNTIL, TRAIL_STYLE, FX, TWIRL, MOCAP } from './attack.js';
 import { sampleMotion, loadMotion, getMotion } from './motion.js';
+import { createSlashFx } from './slashfx.js';
 import { Outfitter } from './outfit.js';
 import { Hairdresser } from './hair.js';
 import { Eyedresser } from './eyes.js';
@@ -395,7 +396,7 @@ export function makeCharacter(opt = {}) {
 
   // ---- 攻撃の演出 (attack.js の FX): 土ぼこり (ぼかした丸の板)・十字の閃光・地面に広がる衝撃の輪 ----
   const DUST_N = 48;
-  let dustTex = null, dustNext = 0, crossFx = null, shockFx = null;
+  let dustTex = null, dustNext = 0, crossFx = null, shockFx = null, slashFx = null;
   const dusts = [];
   function dustTexture() {
     if (dustTex) return dustTex;
@@ -458,6 +459,10 @@ export function makeCharacter(opt = {}) {
       root.getWorldQuaternion(_fq); _fd.set(0, 1.0, 1.0).applyQuaternion(_fq);
       crossFx.g.position.set(_fw.x + _fd.x, _fw.y + _fd.y, _fw.z + _fd.z);
       crossFx.g.quaternion.copy(_fq); crossFx.age = 0; crossFx.g.visible = true;
+    } else if (kind === 'slash') { // 体のまわりを回る光の弧と火花 (arg = 1: 右から左へ、-1: 左から右へ)
+      if (!slashFx) slashFx = createSlashFx(fx);
+      root.getWorldQuaternion(_fq); _fd.set(0, 0, 0.35).applyQuaternion(_fq);
+      slashFx.play(_fp.set(_fw.x + _fd.x, _fw.y + 1.05, _fw.z + _fd.z), _fq, arg);
     } else if (kind === 'shock') {
       shockFx.ring.position.set(_fw.x, gy + 0.03, _fw.z); shockFx.age = 0; shockFx.ring.visible = true;
     }
@@ -479,6 +484,7 @@ export function makeCharacter(opt = {}) {
       d.sp.scale.setScalar(d.s0 * (1 + 1.8 * Math.sqrt(u)));
       d.sp.material.opacity = 0.5 * Math.min(1, u * 8) * (1 - u) * (1 - u);
     }
+    if (slashFx) slashFx.update(dt);
     if (crossFx && crossFx.g.visible) { // 0.35 秒で広がりながら消える
       crossFx.age += dt; const u = crossFx.age / 0.35;
       if (u >= 1) crossFx.g.visible = false;
@@ -1079,6 +1085,7 @@ export function makeCharacter(opt = {}) {
     for (const d of dusts) d.sp.material.dispose();
     if (dustTex) dustTex.dispose();
     if (crossFx) { crossFx.m.dispose(); crossFx.m2.dispose(); crossFx.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+    if (slashFx) slashFx.dispose();
     if (shockFx) { shockFx.ring.geometry.dispose(); shockFx.ring.material.dispose(); }
     for (const m of [...Object.values(M), outlineMat, ...bladeMats]) m.dispose();
     gm.dispose();

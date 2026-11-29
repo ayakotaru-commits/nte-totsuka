@@ -78,7 +78,8 @@ const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 50);
 // [水平の角度 (0 = 正面), 距離, 注視点の高さ] または 'hand'
 const vy = 0.8 + actH * 0.6, vd = 4.6 + actH;
 const FF = qs.has('facefull'); // &facefull: 4 分割とも顔のアップ (正面 / 斜め / 真横 / 正面の少し引き)
-const views = FF ? [[0, 0.5], [Math.PI * 0.2, 0.5], [Math.PI * 0.5, 0.5], [0, 1.0]] : atkStep ? [[0, 3.4, 0.9], [Math.PI / 2, 3.4, 0.9], [Math.PI, 3.4, 0.9], [Math.PI * 0.78, 3.4, 0.9]] : act ? [[Math.PI / 2, vd, vy], [Math.PI * 0.2, vd, vy], [Math.PI, vd, vy], [Math.PI * 0.75, vd, vy]]
+const DD = +(qs.get('dist') || 0); // &dist=メートル: 攻撃の確認で、カメラを引く距離 (光の弧は半径 2 m 前後なので 8 くらい)
+const views = FF ? [[0, 0.5], [Math.PI * 0.2, 0.5], [Math.PI * 0.5, 0.5], [0, 1.0]] : atkStep ? [[0, DD || 3.4, 0.9], [Math.PI / 2, DD || 3.4, 0.9], [Math.PI, DD || 3.4, 0.9], [Math.PI * 0.78, DD || 3.4, 0.9]] : act ? [[Math.PI / 2, vd, vy], [Math.PI * 0.2, vd, vy], [Math.PI, vd, vy], [Math.PI * 0.75, vd, vy]]
   : [[0, 3.4, 0.85], [Math.PI, 3.4, 0.85], [Math.PI * 0.78, 3.4, 0.85], 'hand'];
 const tmp = new THREE.Vector3();
 function draw() {
