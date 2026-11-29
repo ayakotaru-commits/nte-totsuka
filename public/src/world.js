@@ -296,9 +296,9 @@ export class World {
 
   // 地下の空間 (線路の延長の地下の駅。detail/railext.js): 輪郭 ring の中で、高さが床 floor 〜天井 ceil のあいだにいる間は、
   // 地面 (H = 地上の高さ) の代わりに床に立ち、カメラは床と天井のあいだに収める (地上を歩いている人は、真下に駅があっても落ちない)
-  addUnderground(v) {
+  addUnderground(v, first = false) {   // first: 駅の箱と重なる階段・広間を先に調べる (天井の高さが違うため)
     const xs = v.ring.map((q) => q[0]), zs = v.ring.map((q) => q[1]);
-    (this.under || (this.under = [])).push({ ...v, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) });
+    (this.under || (this.under = [])).splice(first ? 0 : this.under.length, 0, { ...v, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) });
   }
   underAt(x, z, y) {
     if (!this.under) return null;

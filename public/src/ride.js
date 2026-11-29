@@ -50,7 +50,7 @@ export class Ride {
     this.nHome = this.plats.length;   // 戸塚のホームの数 (この後ろが延ばした先の駅)
     for (const st of (ext && ext.stations) || []) for (const pf of st.platforms || [st.platform]) this.plats.push(mkPlat(pf, st.name, st.lineName || ''));   // 駅ごとに複数のホーム (横浜など)
     // 駅舎と駅前のある駅 (舞浜) の、北口の広場のワープ先 (stationSpots)
-    this.siteSpots = ((ext && ext.stations) || []).filter((st) => st.site).flatMap((st) => [
+    this.siteSpots = ((ext && ext.stations) || []).filter((st) => st.site && st.site.kind !== 'underground').flatMap((st) => [
       { name: st.name, label: `${st.name}駅（${st.site.kind === 'bridge' ? '西口' : '北口'}）`, ...siteSpot(st) },
       ...(st.site.south ? [{ name: st.name, label: `${st.name}駅（南口）`, ...siteSpotSouth(st) }] : []),
     ]);

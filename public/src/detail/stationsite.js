@@ -63,7 +63,21 @@ export function siteHoles(st) {
 
 // ホームの床の四角 (縁の点 l0, r0 → l1, r1) から穴を抜いた残り: 四角の一覧 [[x, z, u] × 4] (u = l0→l1 の割合。高さの補間用)。穴にかからなければ null
 export function siteCut(st) {
-  const fr = siteFrame(st), holes = siteHoles(st);
+  return cutter(siteFrame(st), siteHoles(st));
+}
+
+// 地下駅 (kind: underground) の箱の天井の穴 (ホームからの階段が天井を抜ける所): [{ s0, s1, t0, t1 }]
+export function siteCeilHoles(st) {
+  const f = st.site && st.site.frame;
+  if (!f || st.site.kind !== 'underground') return [];
+  const [sTop, tc, w] = st.site.pstair, pl = stairPlan(f.gy - st.site.cdepth, f.py);   // 上 = 改札階、下 = ホーム
+  return [{ s0: sTop - pl.L, s1: sTop + 0.2, t0: tc - w / 2 - 0.3, t1: tc + w / 2 + 0.3 }];
+}
+export function siteCeilCut(st) {
+  return cutter(siteFrame(st), siteCeilHoles(st));
+}
+
+function cutter(fr, holes) {
   if (!fr || !holes.length) return null;
   return (l0, r0, l1, r1) => {
     const m0 = fr.st((l0[0] + r0[0]) / 2, (l0[1] + r0[1]) / 2)[0], m1 = fr.st((l1[0] + r1[0]) / 2, (l1[1] + r1[1]) / 2)[0];
@@ -86,8 +100,9 @@ export function siteCut(st) {
       const sm = fr.st(...L((ua + ub) / 2).map((v, j) => (v + R((ua + ub) / 2)[j]) / 2))[0];
       const h = hit.find((q) => sm > q.s0 && sm < q.s1);
       if (!h) { out.push([[...L(ua), ua], [...R(ua), ua], [...R(ub), ub], [...L(ub), ub]]); continue; }
-      out.push([[...L(ua), ua], at(ua, h.t1), at(ub, h.t1), [...L(ub), ub]]);   // 穴の左 (北) の帯
-      out.push([at(ua, h.t0), [...R(ua), ua], [...R(ub), ub], at(ub, h.t0)]);   // 穴の右 (南) の帯
+      const A = fr.st(...L(ua))[1] >= fr.st(...R(ua))[1] ? L : R, B = A === L ? R : L;   // t の大きい縁 A (北)・小さい縁 B (縁の左右はホームごとに違う)
+      out.push([[...A(ua), ua], at(ua, h.t1), at(ub, h.t1), [...A(ub), ub]]);   // 穴の t の大きい側の帯
+      out.push([at(ua, h.t0), [...B(ua), ua], [...B(ub), ub], at(ub, h.t0)]);   // 穴の t の小さい側の帯
     }
     return out;
   };
@@ -141,6 +156,7 @@ export function buildStationSite(st, world) {
   g.name = 'ext_station_site_' + st.name;
   if (!fr) return g;
   if (site.kind === 'bridge') return buildBridgeSite(st, world);
+  if (site.kind === 'underground') return buildUndergroundSite(st, world);
   const G = fr.gy, F = G + site.floor, PY = fr.py, CEIL = PY - 2.8, HALL_C = F + 3.6;
   const S = new CB(), IN = new CB(), GL = new CB();   // 外 (日の光)・中 (照明)・ガラス
   const col = { poly: [], line: [], circle: [] };
@@ -852,5 +868,153 @@ function buildBridgeSite(st, world) {
   for (const m of signs) g.add(m);
   world.addColliders(col, true);
   g.userData.counts = { lamps: lamps.length, pstairL: pl.L, westL: west.L, steps: west.n, colliders: col.poly.length + col.line.length + col.circle.length };
+  return g;
+}
+
+// 地下の駅 (九段下): ホーム → 階段 → 改札階 (ホームの箱の上の広間) → 改札 → 階段 → 地上の出入口 (屋根と壁)。
+// 設定 site: cdepth = 改札階の床が地面より下 m、hall = 広間 [s0, s1, t0, t1]、pstair = [ホームからの階段の上の端の s, 中心 t, 幅] (上の端から -s へ下りる)、
+// gate = [改札の s, t0, t1]、estair = [出口の階段の中心 s, 幅, 地上の端の t] (上の端から -t へ下りる)、kiosk = 出入口の屋根の [t0, t1]、clear = 建物・木を除く範囲。
+// 階段・広間は world.addUnderground (first) で「床に立てる空間」にする。地面 (地形) は上に残る (地下からは裏が見えない)。
+function buildUndergroundSite(st, world) {
+  const site = st.site, fr = siteFrame(st);
+  const g = new THREE.Group();
+  g.name = 'ext_station_site_' + st.name;
+  const G = fr.gy, PY = fr.py, F = G - site.cdepth, FLOORY = PY - 1.6, HALLH = 3.6, HEAD = 2.6;
+  const [hs0, hs1, ht0, ht1] = site.hall, [psTop, ptc, pw] = site.pstair, [esc, ew, etTop] = site.estair, [gs, gt0, gt1] = site.gate, [kt0, kt1] = site.kiosk;
+  const S = new CB(), IN = new CB(), CEILM = new CB();
+  const col = { poly: [], line: [], circle: [] };
+  const P = (s, t, y) => { const [x, z] = fr.xz(s, t); return [x, y, z]; };
+  const SD = [fr.sx, 0, fr.sz], TD = [fr.nx, 0, fr.nz], UP = [0, 1, 0], DN = [0, -1, 0], neg = (v) => v.map((q) => -q);
+  const ring = (s0, s1, t0, t1) => [fr.xz(s0, t0), fr.xz(s1, t0), fr.xz(s1, t1), fr.xz(s0, t1)];
+  const box = (B, s0, s1, t0, t1, y0, y1, c, skip = '', cTop = c) => {
+    if (!skip.includes('u')) B.quad(P(s0, t0, y1), P(s1, t0, y1), P(s1, t1, y1), P(s0, t1, y1), cTop, UP);
+    if (!skip.includes('b')) B.quad(P(s0, t0, y0), P(s1, t0, y0), P(s1, t1, y0), P(s0, t1, y0), c, DN);
+    if (!skip.includes('s')) B.quad(P(s0, t0, y0), P(s0, t1, y0), P(s0, t1, y1), P(s0, t0, y1), c, neg(SD));
+    if (!skip.includes('S')) B.quad(P(s1, t0, y0), P(s1, t1, y0), P(s1, t1, y1), P(s1, t0, y1), c, SD);
+    if (!skip.includes('t')) B.quad(P(s0, t0, y0), P(s1, t0, y0), P(s1, t0, y1), P(s0, t0, y1), c, neg(TD));
+    if (!skip.includes('T')) B.quad(P(s0, t1, y0), P(s1, t1, y0), P(s1, t1, y1), P(s0, t1, y1), c, TD);
+  };
+  const hq = (B, s0, s1, t0, t1, y, c, down = false) => B.quad(P(s0, t0, y), P(s1, t0, y), P(s1, t1, y), P(s0, t1, y), c, down ? DN : UP);
+  const wallC = (s0, t0, s1, t1, y0, h, hw = 0.12) => { const [x0, z0] = fr.xz(s0, t0), [x1, z1] = fr.xz(s1, t1); col.line.push([hw, h, x0, z0, y0, x1, z1, y0]); };
+  const postC = (s, t, r, y0, y1) => { const [x, z] = fr.xz(s, t); col.circle.push([x, z, r, y0, y1]); };
+  const cyl = (B, s, t, r, y0, y1, c, seg = 12) => {
+    for (let i = 0; i < seg; i++) {
+      const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2, am = (a0 + a1) / 2;
+      const p0 = [s + Math.cos(a0) * r, t + Math.sin(a0) * r], p1 = [s + Math.cos(a1) * r, t + Math.sin(a1) * r];
+      B.quad(P(...p0, y0), P(...p1, y0), P(...p1, y1), P(...p0, y1), c, [fr.sx * Math.cos(am) + fr.nx * Math.sin(am), 0, fr.sz * Math.cos(am) + fr.nz * Math.sin(am)]);
+    }
+  };
+  const signs = [];
+  const sign = (draw, cw, ch, s, t, y, w, h, face = 1, along = false) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: canvasTexture(cw, ch, draw) }));
+    const [x, z] = fr.xz(s, t);
+    m.position.set(x, y, z);
+    const dir = along ? [fr.sx * face, fr.sz * face] : [fr.nx * face, fr.nz * face];
+    m.rotation.y = Math.atan2(dir[0], dir[1]);
+    m.name = 'ext_site_sign';
+    signs.push(m);
+  };
+  const text = (lines, bg, fg) => (c, w, h) => {
+    c.fillStyle = bg; c.fillRect(0, 0, w, h);
+    c.textBaseline = 'middle';
+    lines.forEach(([str, size, y, color, x = w / 2, align = 'center']) => { c.font = `bold ${size}px sans-serif`; c.fillStyle = color || fg; c.textAlign = align; c.fillText(str, x, y); });
+  };
+  const CONC = C('#b9b5ad'), BLUE = C('#009bbf');
+  const ugs = [];   // 登録する空間
+  const addUG = (s0, s1, t0, t1, floor, ceil) => ugs.push({ ring: ring(s0, s1, t0, t1), floor, ceil });
+
+  // 階段 (axis 's' = s の向きに、't' = t の向きに下りる)。上の端 uTop から d の向きへ下りる。幅 w、中心 vc。踏み面ごとの中身の詰まった箱 + 両側の壁 + 天井 (頭上 HEAD)
+  const flight = (axis, uTop, d, vc, w, yT, yB, topC, wallTop) => {
+    const al = axis === 's', pl = stairPlan(yT, yB), v0 = vc - w / 2, v1 = vc + w / 2;
+    const PP = (u, v, y) => (al ? P(u, v, y) : P(v, u, y)), HU = al ? SD : TD, HV = al ? TD : SD;
+    const rect = (u0, u1, a, b) => (al ? [u0, u1, a, b] : [a, b, u0, u1]);
+    const treads = [];
+    for (let k = 1; k <= pl.n; k++) {
+      const y = yT - k * pl.h, a = uTop + d * pl.D(k), b = uTop + d * (pl.D(k) + pl.len(k)), u0 = Math.min(a, b), u1 = Math.max(a, b);
+      treads.push({ u0, u1, y });
+      IN.quad(PP(u0, v0, y), PP(u1, v0, y), PP(u1, v1, y), PP(u0, v1, y), topC, UP);
+      IN.quad(PP(b, v0, y - pl.h), PP(b, v1, y - pl.h), PP(b, v1, y), PP(b, v0, y), COL.step, HU.map((q) => q * d));
+      IN.quad(PP(d > 0 ? u1 - 0.07 : u0, v0, y + 0.004), PP(d > 0 ? u1 : u0 + 0.07, v0, y + 0.004), PP(d > 0 ? u1 : u0 + 0.07, v1, y + 0.004), PP(d > 0 ? u1 - 0.07 : u0, v1, y + 0.004), COL.nose, UP);
+      col.poly.push([ring(...rect(u0, u1, v0, v1)), y - 0.3, y]);
+      const wt = wallTop ? wallTop(y, u0, u1) : y + HEAD;   // 壁の上
+      for (const [v, hint] of [[v0, neg(HV)], [v1, HV]]) IN.quad(PP(u0, v, y - 0.4), PP(u1, v, y - 0.4), PP(u1, v, wt), PP(u0, v, wt), COL.tile, hint);
+      if (!wallTop || wt < y + HEAD + 0.01) CEILM.quad(PP(u0, v0, y + HEAD), PP(u1, v0, y + HEAD), PP(u1, v1, y + HEAD), PP(u0, v1, y + HEAD), COL.ceil, DN);
+    }
+    const L = pl.L, e = uTop + d * L, lo = Math.min(uTop, e), hi = Math.max(uTop, e);
+    for (const v of [v0, v1]) { const [a, b] = al ? [P(lo, v, 0), P(hi, v, 0)] : [P(v, lo, 0), P(v, hi, 0)]; col.line.push([0.1, yT - yB + 3, a[0], a[2], yB - 0.5, b[0], b[2], yB - 0.5]); }
+    // 立てる空間: 5 m ごと (天井 = その区間の踏み面の最大の高さ + HEAD)
+    for (let u = lo; u < hi - 0.01; u += 5) {
+      const u1 = Math.min(hi, u + 5), top = Math.max(...treads.filter((q) => q.u1 > u && q.u0 < u1).map((q) => q.y), yB);
+      const [a, b, c, dd] = rect(u, u1, v0 - 0.15, v1 + 0.15);
+      addUG(a, b, c, dd, FLOORY, top + HEAD + 0.4);
+    }
+    return { L, treads };
+  };
+
+  // ---- ホームからの階段 (広間の西端 -s の向きへ下りる。ホームの上面 PY まで) ----
+  const pf = flight('s', psTop, -1, ptc, pw, F, PY, COL.tileD, null);
+  // ---- 広間 (ホームの箱の上): 床・天井・壁・柱・改札 ----
+  const SLAB = F - 1.4, CEILH = F + HALLH;
+  box(S, hs0, hs1, ht0, ht1, SLAB, F, CONC, 'u'); col.poly.push([ring(hs0, hs1, ht0, ht1), SLAB, F]);
+  hq(IN, hs0, hs1, ht0, ht1, F + 0.005, COL.floor);
+  for (let s = hs0 + 4; s < hs1 - 1; s += 4) hq(IN, s - 0.02, s + 0.02, ht0 + 0.2, ht1 - 0.2, F + 0.012, COL.floorD);
+  hq(CEILM, hs0, hs1, ht0, ht1, CEILH, COL.ceil, true);
+  addUG(hs0, hs1, ht0, ht1, F, CEILH);
+  const wall = (s0, t0, s1, t1, hint) => {
+    const q = (a, b, c) => IN.quad(P(s0, t0, a), P(s1, t1, a), P(s1, t1, b), P(s0, t0, b), c, hint);
+    q(F, F + 0.9, COL.stone); q(F + 0.9, F + 0.95, BLUE); q(F + 0.95, CEILH, COL.tile);
+    wallC(s0, t0, s1, t1, F - 0.5, CEILH - F + 1, 0.15);
+  };
+  wall(hs0, ht0, hs0, ptc - pw / 2 - 0.15, SD); wall(hs0, ptc + pw / 2 + 0.15, hs0, ht1, SD);   // 西の端 (階段の口を残す)
+  wall(hs1, ht0, hs1, ht1, neg(SD));
+  wall(hs0, ht0, hs1, ht0, TD);
+  wall(hs0, ht1, esc - ew / 2 - 0.15, ht1, neg(TD)); wall(esc + ew / 2 + 0.15, ht1, hs1, ht1, neg(TD));   // 南の壁 (出口の階段の口を残す)
+  // 改札: ガラスの代わりに柵と改札機の列 (出口側と、ホームの階段の側を分ける)
+  for (const [t0, t1] of [[ht0, gt0 - 0.5], [gt1 + 0.5, ht1]]) { box(IN, gs - 0.05, gs + 0.05, t0, t1, F, F + 1.1, COL.steel); wallC(gs, t0, gs, t1, F, 1.1, 0.08); }
+  const NG = Math.max(2, Math.round((gt1 - gt0) / 1.0));
+  for (let i = 0; i <= NG; i++) {
+    const t = gt0 + (gt1 - gt0) * i / NG, w = 0.16;
+    box(IN, gs - 0.9, gs + 0.9, t - w, t + w, F, F + 1.0, COL.steel, 'b', COL.black);
+    box(IN, gs - 0.2, gs + 0.2, t - w - 0.01, t + w + 0.01, F + 0.55, F + 0.8, COL.green, 'b');
+    col.poly.push([ring(gs - 0.9, gs + 0.9, t - w, t + w), F, F + 1.0]);
+  }
+  for (const s of [hs0 + 4, hs1 - 4]) for (const t of [ht0 + 2.2, (ht0 + ht1) / 2 - 1.5]) { cyl(IN, s, t, 0.4, F, CEILH, COL.salmon, 14); postC(s, t, 0.4, F, CEILH); }
+  const lamps = [];
+  for (let s = hs0 + 3; s < hs1 - 1; s += 5) for (let t = ht0 + 2.5; t < ht1 - 1; t += 4) lamps.push([s, t, CEILH - 0.03, 2.0, 0.4]);
+  sign(text([['東西線', 56, 46, '#fff', 30, 'left'], ['ホームへ  →', 34, 98, '#fff', 30, 'left']], '#009bbf', '#fff'), 384, 128, hs0 + 0.2, ptc, F + 2.6, 2.8, 0.9, 1, true);
+  sign(text([['改札', 60, 56, '#fff', 40, 'left'], ['Ticket Gates', 28, 98, '#fff', 40, 'left']], '#2f9a5c', '#fff'), 384, 128, gs, (gt0 + gt1) / 2, F + 2.7, 2.8, 0.7, 1, true);
+  sign(text([['2', 70, 64, '#fff', 60], ['出口  九段下駅  ↓', 40, 62, '#fff', 340, 'left']], '#009bbf', '#fff'), 640, 128, esc, ht1 - 0.2, F + 2.7, 4.2, 0.8, -1);
+
+  // ---- 出口の階段 (地上の端 tTop から -t へ下りて、広間の南の壁の口に着く)。屋根のある出入口 (kiosk) の中は壁を地上より上まで ----
+  const KH = 3.0;
+  const ef = flight('t', etTop, -1, esc, ew, G, F, COL.pave, (y, u0, u1) => (u1 > kt0 ? G + KH : y + HEAD));
+  // 出入口: 両側の壁・屋根・案内 (地上より上)。地面の上の床は地形のまま
+  const [k0, k1] = [kt0, kt1], ws = ew / 2 + 0.15;
+  for (const sgn of [-1, 1]) box(S, esc + sgn * ws - 0.15, esc + sgn * ws + 0.15, k0, k1, G - 0.3, G + KH + 0.3, C('#cfcac0'));
+  box(S, esc - ws - 0.4, esc + ws + 0.4, k0 - 0.2, k1 + 0.2, G + KH + 0.3, G + KH + 0.6, C('#e6e3dc'), 'b', C('#a8a59c'));   // 屋根
+  hq(CEILM, esc - ws, esc + ws, k0, k1, G + KH + 0.3, COL.ceil, true);
+  for (const sgn of [-1, 1]) wallC(esc + sgn * ws, k0, esc + sgn * ws, k1, G - 0.5, KH + 1, 0.2);
+  sign(text([['2', 90, 60, '#fff', 70], ['九段下駅', 56, 40, '#fff', 330, 'left'], ['東京メトロ 東西線・半蔵門線', 28, 100, '#fff', 330, 'left']], '#009bbf', '#fff'), 768, 128, esc, k1 + 0.22, G + KH + 0.0, ew + 1.5, 0.9, 1);
+  // 地上の端 (出入口の床) の高さの当たり判定: 階段の上の端から出入口の南の端まで
+  col.poly.push([ring(esc - ew / 2, esc + ew / 2, etTop - 0.05, k1 + 0.2), G - 0.4, G + 0.05]);
+  // 階段の口の上の空間 (出入口の中。屋根まで)
+  addUG(esc - ew / 2 - 0.15, esc + ew / 2 + 0.15, k0, etTop, FLOORY, G + KH + 0.2);
+
+  // ---- 形をまとめる ----
+  const outMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
+  const inMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0.42 });
+  inMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb;'); };
+  const add = (B, mat, name, cast = true) => { if (!B.p.length) return; const m = new THREE.Mesh(B.geometry(), mat); m.name = name; m.castShadow = cast; m.receiveShadow = true; g.add(m); };
+  add(S, outMat, 'ext_site_out');
+  add(IN, inMat, 'ext_site_in', false);
+  add(CEILM, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'ext_site_ceil', false);
+  const lm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.05, 1), new THREE.MeshBasicMaterial({ color: COL.lamp }), lamps.length);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(fr.sx, fr.sz)), V = new THREE.Vector3(), Sc = new THREE.Vector3();
+  lamps.forEach(([s, t, y, ls_, lt_], i) => { const [x, z] = fr.xz(s, t); lm.setMatrixAt(i, M.compose(V.set(x, y, z), Q, Sc.set(lt_, 1, ls_))); });
+  lm.name = 'ext_site_lamps'; lm.computeBoundingSphere(); g.add(lm);
+  for (const m of signs) g.add(m);
+  world.addColliders(col, true);
+  for (const u of ugs) world.addUnderground(u, true);
+  g.userData.counts = { lamps: lamps.length, pstairL: pf.L, estairL: ef.L, volumes: ugs.length, colliders: col.poly.length + col.line.length + col.circle.length };
   return g;
 }

@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { setTerrainExt } from '../terrain.js';
 import { buildStation } from './station.js';
-import { buildStationSite, siteCut, siteBlocked } from './stationsite.js';
+import { buildStationSite, siteCut, siteBlocked, siteCeilCut } from './stationsite.js';
 import { buildLandmarks } from './landmark.js';
 import { canvasTexture } from './util.js';
 import { buildBuildings, makeBuildingMats } from '../city.js';
@@ -765,9 +765,12 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
       quad([a[0], m0, a[1]], [c[0], m1, c[1]], [c[0], s1, c[1]], [a[0], s0, a[1]], BAND);   // 線の色の帯
       quad([a[0], s0, a[1]], [c[0], s1, c[1]], [c[0], c1, c[1]], [a[0], c0, a[1]], WALL);
     }
+    const ceilCut = st.site ? siteCeilCut(st) : null;   // 出口の階段が天井を抜ける所は穴 (stationsite.js)
     for (let k = 0; k + 1 < n; k++) {
       const l0 = b.wl[k], l1 = b.wl[k + 1], r0 = b.wr[k], r1 = b.wr[k + 1];
-      quad([l0[0], b.cy[k], l0[1]], [l1[0], b.cy[k + 1], l1[1]], [r1[0], b.cy[k + 1], r1[1]], [r0[0], b.cy[k], r0[1]], CEIL);
+      const parts = ceilCut ? ceilCut(l0, r0, l1, r1) : null;
+      if (parts) for (const q of parts) quad(...q.map(([x, z, u]) => [x, b.cy[k] + (b.cy[k + 1] - b.cy[k]) * u, z]), CEIL);
+      else quad([l0[0], b.cy[k], l0[1]], [l1[0], b.cy[k + 1], l1[1]], [r1[0], b.cy[k + 1], r1[1]], [r0[0], b.cy[k], r0[1]], CEIL);
       quad([l0[0], b.fy[k] - 0.02, l0[1]], [l1[0], b.fy[k + 1] - 0.02, l1[1]], [r1[0], b.fy[k + 1] - 0.02, r1[1]], [r0[0], b.fy[k] - 0.02, r0[1]], FLOOR);
     }
     // 両端の壁: 壁から線路のトンネルの口 (線路の中心 ± 2.5 m、高さ 5.3 m) を抜いた残り
