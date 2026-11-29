@@ -1178,14 +1178,27 @@ def main(routes_only=None, region=None):
                         return True
         return False
 
+    # 作り込みの範囲 (ランドマークの周りと道筋の両側。+ 20 m) は線路から BAND の外でも、建物・道路・地形を作る (日本武道館: 駅から約 260 m、周りは線路の帯の外)
+    band_zones = [(zn[0], zn[1], zn[2] + 20.0, zn[3], zn[4] + 20.0, zn[5]) for zn in detail_zones(cfg.get("landmarks", []))]
+    near_track_only = near_track
+
+    def near_track(x, z, r):   # noqa: F811  線路の近く (r m 以内) か、作り込みの範囲の中か
+        return near_track_only(x, z, r) or any(detail_in(zn, x, z) for zn in band_zones)
+
     # ---------- 地形 ----------
-    minx = min(p[0] for p in allP) - BAND - 20
-    maxx = max(p[0] for p in allP) + BAND + 20
-    minz = min(p[1] for p in allP) - BAND - 20
-    maxz = max(p[1] for p in allP) + BAND + 20
+    zp = [(zn[0] + dx_, zn[1] + dz_) for zn in band_zones for dx_, dz_ in ((-zn[2], -zn[2]), (zn[2], zn[2]))] + [(q[0] + d_, q[1] + d_) for zn in band_zones for q in zn[3] for d_ in (-zn[4], zn[4])]
+    minx = min(min(p[0] for p in allP) - BAND - 20, min(p[0] for p in zp) - 20) if zp else min(p[0] for p in allP) - BAND - 20
+    maxx = max(max(p[0] for p in allP) + BAND + 20, max(p[0] for p in zp) + 20) if zp else max(p[0] for p in allP) + BAND + 20
+    minz = min(min(p[1] for p in allP) - BAND - 20, min(p[1] for p in zp) - 20) if zp else min(p[1] for p in allP) - BAND - 20
+    maxz = max(max(p[1] for p in allP) + BAND + 20, max(p[1] for p in zp) + 20) if zp else max(p[1] for p in allP) + BAND + 20
     x0, z0 = math.floor(minx / T_STEP) * T_STEP, math.floor(minz / T_STEP) * T_STEP
     nx, nz = int((maxx - x0) / T_STEP) + 1, int((maxz - z0) / T_STEP) + 1
     near = near_mask(allP, x0, z0, T_STEP, nx, nz, BAND)
+    for zn in band_zones:   # 作り込みの範囲 (周りの円と、道筋の両側) も
+        near |= near_mask([(zn[0], zn[1])], x0, z0, T_STEP, nx, nz, zn[2])
+        for q0, q1 in zip(zn[3], zn[3][1:]):
+            L = math.hypot(q1[0] - q0[0], q1[1] - q0[1])
+            near |= near_mask([(q0[0] + (q1[0] - q0[0]) * t / max(1, int(L / 10)), q0[1] + (q1[1] - q0[1]) * t / max(1, int(L / 10))) for t in range(max(1, int(L / 10)) + 1)], x0, z0, T_STEP, nx, nz, zn[4])
     xs = x0 + np.arange(nx) * T_STEP
     zs = z0 + np.arange(nz) * T_STEP
     inmap = ((BOUNDS["minX"] + 30 <= xs)[None, :] & (xs <= BOUNDS["maxX"] - 30)[None, :]
