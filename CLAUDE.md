@@ -54,7 +54,7 @@
 - `docs/history/grancity.md` — グランシティ
 - `docs/unverified.md` — 未確認の一覧（各項目の抜粋。新しい項目は足さず、issue へ移す）
 
-機能の仕組みは README の目次（`docs/readme/`）、園の計画は `PARK_PLAN.md`、駅を足す手順は `.claude/skills/rail-extension/SKILL.md`。
+機能の仕組みは README の目次（`docs/readme/`）、園の計画は `PARK_PLAN.md`、駅を足す手順は `.claude/skills/rail-extension/SKILL.md`、長い計画と段階ごとの記録は `docs/history/plans/`（スキルには足さない）。
 
 ## ブランチ
 ここまでの作業は `main` に入っている（プルリクエスト #1・#2 と、ローカルでマージした `feature/humanoid-character`・`feature/road-markings`・`feature/terrain-2m`）。`main` が最新。 大船駅と大船観音 (landmark-extension の試運転) はプルリクエスト #120 で `main` に入れた。
