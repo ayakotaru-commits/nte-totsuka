@@ -51,8 +51,8 @@ function kannon(world, lm) {
   const WHITE = C('#eceae4'), SHADE = C('#d9d8d2'), FACE = C('#f2efe8');
   // 像の本体: 肩 (y 0〜9) → 首・頭巾 (13〜17) → 頭 (17〜23) → 頭巾の先 (25.39)
   const body = [
-    { y: 0, hw: 7.4, hd: 4.8 }, { y: 3, hw: 7.1, hd: 4.7 }, { y: 6.5, hw: 6.3, hd: 4.3 }, { y: 9.5, hw: 5.0, hd: 3.7 },
-    { y: 12.5, hw: 3.7, hd: 3.2 }, { y: 15.5, hw: 3.1, hd: 2.9 }, { y: 18.5, hw: 3.05, hd: 2.9 }, { y: 21.5, hw: 2.8, hd: 2.7 },
+    { y: 0, hw: 7.4, hd: 4.8 }, { y: 3, hw: 7.1, hd: 4.7 }, { y: 6.5, hw: 6.3, hd: 4.3 }, { y: 9.5, hw: 5.6, hd: 3.8 },
+    { y: 12.5, hw: 4.2, hd: 3.3 }, { y: 15.5, hw: 3.1, hd: 2.9 }, { y: 18.5, hw: 3.05, hd: 2.9 }, { y: 21.5, hw: 2.8, hd: 2.7 },
     { y: 23.5, hw: 2.0, hd: 2.0 }, { y: 24.8, hw: 0.9, hd: 0.9 }, { y: KANNON_H, hw: 0.15, hd: 0.15 },
   ];
   const bodyG = loft(body, { seg: 40, fold: 0.035, folds: 9, foldTop: 14, color: (y, a) => WHITE.clone().lerp(SHADE, Math.min(1, Math.max(0, 0.5 - Math.cos(a) * 0.5) * 0.7) + y * 0.004 * 0) });
