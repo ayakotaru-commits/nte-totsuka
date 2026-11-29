@@ -251,7 +251,8 @@ export class Fight {
     }
     // 画面 (選ぶ・試合・結果)
     if (this.state === 'fight') {
-      this.acc = Math.min(0.2, this.acc + dt);
+      const k = this.speed || 1;   // 確認用: 速送り (tools/dev/fightcheck.js)
+      this.acc = Math.min(0.2 * k, this.acc + dt * k);
       while (this.acc >= 1 / 60 && this.state === 'fight') { this.acc -= 1 / 60; this.step(); }
     }
     if (this.stage && this.game) this.stage.frame(this.game, this.looks, performance.now() / 1000, { menu: this.state === 'menu' });

@@ -52,6 +52,7 @@
 - `docs/history/park.md` — 千葉ドリームランド（旧フェアリー・リールパーク）
 - `docs/history/trees-sky.md` — 木の見た目・空と時刻
 - `docs/history/grancity.md` — グランシティ
+- `docs/history/fight.md` — 日本武道館 格闘大会（2D 対戦格闘ミニゲーム。操作キャラの 3D を使う作業の引き継ぎあり）
 - `docs/unverified.md` — 未確認の一覧（各項目の抜粋。新しい項目は足さず、issue へ移す）
 
 機能の仕組みは README の目次（`docs/readme/`）、園の計画は `PARK_PLAN.md`、駅を足す手順は `.claude/skills/rail-extension/SKILL.md`、長い計画と段階ごとの記録は `docs/history/plans/`（スキルには足さない）。
