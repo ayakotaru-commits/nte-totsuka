@@ -1,6 +1,7 @@
 """ランドマークの作り込み用に、範囲だけ点群の高さ格子 (DSM) と航空写真の色の格子を作る (神奈川県)。
 
 使い方: python tools/detail_data.py --bbox 南,西,北,東 --out data/raw/ext/<名前>/   (Pillow・numpy が要る)
+        python tools/detail_data.py --landmark 大船観音     (設定 data/rail_ext_config.json の landmarks から範囲と置き場を決める。範囲 = detail_bbox [南,西,北,東]。無ければ作り込みの範囲 + 20 m)
 出力:   <out>/lidar_dsm.bin・.json (fetch_lidar.py と同じ形)、<out>/ortho_rgb.bin・.json (fetch_ortho.py と同じ形)
         lidar_shape.DSM(bin, meta)・Ortho(bin, meta) でそのまま読める。図郭の zip は data/raw/lidar・ortho に控える (地図の中と共用)。
 座標: ローカル座標 (x = 東, z = 南) との変換は、地図の範囲ではなく**この範囲のまわり**で最小二乗に取り直す (遠いと縮みが出るため)。
@@ -124,13 +125,32 @@ def make_ortho(bbox, out, T, nx, nz, gx0, gz0):
     print(f"航空写真 {nx}x{nz}")
 
 
+def landmark_args(name):
+    """設定の landmarks[name] → (bbox 文字列, 置き場)。detail_bbox があればそれ、無ければ作り込みの範囲 (周り detail_r・道筋の両側 route_w) + 20 m"""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    lm = next(m for m in json.loads((root / "data" / "rail_ext_config.json").read_text(encoding="utf-8"))["landmarks"] if name in (m["name"], m["look"]))
+    if "detail_bbox" in lm:
+        bb = lm["detail_bbox"]
+    else:
+        r, w = lm.get("detail_r", 150.0), lm.get("route_w", 40.0)
+        pts = [(lm["lat"], lm["lon"])] + [tuple(q) for q in lm.get("route", [])]
+        pad = max(r, w) + 20.0
+        bb = [min(p[0] for p in pts) - pad / _M_LAT, min(p[1] for p in pts) - pad / _M_LON, max(p[0] for p in pts) + pad / _M_LAT, max(p[1] for p in pts) + pad / _M_LON]
+    return ",".join(str(round(v, 6)) for v in bb), str(root / "data" / "raw" / "ext" / lm["look"])
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--bbox", required=True, help="南,西,北,東 (緯度経度)")
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--bbox", help="南,西,北,東 (緯度経度)")
+    ap.add_argument("--out")
+    ap.add_argument("--landmark", help="設定の landmarks の名前 (範囲と --out を設定から決める)")
     ap.add_argument("--margin", type=float, default=20.0)
     ap.add_argument("--only", choices=("dsm", "ortho"))
     a = ap.parse_args()
+    if a.landmark:
+        a.bbox, a.out = landmark_args(a.landmark)
+    if not a.bbox or not a.out:
+        ap.error("--bbox と --out (または --landmark) が要る")
     bbox = tuple(float(v) for v in a.bbox.split(","))
     out = pathlib.Path(a.out)
     out.mkdir(parents=True, exist_ok=True)

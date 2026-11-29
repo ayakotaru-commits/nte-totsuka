@@ -20,7 +20,7 @@
   portals:  トンネルの坑口 [[x, y (レールの下), z, 向き (トンネルの外へ), 幅], ...]
 区間だけ (--region): 範囲を 1 km の区間の升目 (rail_ext_split.CH) に広げ、その区間のファイルだけを作る (ほかの区間のファイルは触らない)。
   道筋・駅・index.json は全部の線で同じに作る (安い)。取るデータ・計算は範囲 + 余白だけ: 細かい地形・粗い地形の標高 (範囲の外は 0 / 値なし)・建物の GML (範囲のメッシュだけ)・
-  道路 (幅 8 m 未満は範囲 + 余白だけ)・木・坑口 (標高)・作り込み (範囲にかかる作り込みの範囲だけ)。結果の区間ファイルは全部作ったものとバイト単位で同じ (確かめ済み。docs/history/plans/landmark-speedup.md)。
+  道路 (全部。軽く、通し番号・カーブミラーの上限が全部のモードと同じになる)・木・坑口 (標高)・作り込み (範囲にかかる作り込みの範囲だけ)。結果の区間ファイルは全部作ったものとバイト単位で同じ (確かめ済み。docs/history/plans/landmark-speedup.md)。
   data/raw/rail_ext_region.json に出す (全部入りの rail_ext_full.json は上書きしない: 範囲の外の標高が 0 のため)。
 出典: 国土地理院ベクトルタイル (鉄道中心線・軌道の中心線・道路中心線)、国土地理院 標高タイル、国土交通省 PLATEAU 横浜市 (2024)・川崎市 (2022)・東京都 23 区 (2020)
 線路の高さは標高タイル (地表) + 0.55 m を均したもの。橋・トンネルの区間 (鉄道中心線の種類) は両端を直線で結び、勾配は 2.5 % まで。
@@ -1270,7 +1270,7 @@ def main(routes_only=None, region=None):
         w = max(2.5, min(30.0, w))
         cur = []
         for x, z in rd["pts"]:
-            if near_track(x, z, BAND - 10) and not inside_map(x, z, -5) and (w >= 8 or in_rg(x, z, RG_MARGIN_B)):   # 幅 8 m 以上は大きい地図の下絵 (index.json) に全部要る
+            if near_track(x, z, BAND - 10) and not inside_map(x, z, -5):   # 区間だけのモードでも道は全部作る (軽い。作り込みの小物の道の通し番号・上限 150 のカーブミラー・index.json の下絵が、全部のモードと同じになるように)
                 cur += [round(x, 1), round(z, 1)]
             else:
                 if len(cur) >= 4:
@@ -1402,7 +1402,7 @@ def main(routes_only=None, region=None):
                 continue
             x += (hsh % 97) / 97 * 6 - 3
             z += (hsh % 89) / 89 * 6 - 3
-            if not in_rg(x, z):
+            if not in_rg(x, z, 1.0):   # 出力は 0.1 m に丸めるので、区間の境の木が落ちないように 1 m の余裕
                 continue
             key = (int(x // 5), int(z // 5))
             if key in bgrid or key in rgrid or key in tgrid or inside_map(x, z, -10):
