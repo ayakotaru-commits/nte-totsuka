@@ -2,7 +2,7 @@
 // 座標は本体の向き: +z = 正面 (北北西の入口。写真と航空写真で確認: 田安門の道・駐車場の側。牛ヶ淵のある東側は森の斜面)、+x = 左、原点 = 本体の中心、y = 足元の地面からの高さ。
 // 形 (PLATEAU の箱に正八角形を当てはめた寸法 + 公式の説明): 正八角形 (外壁の apothem 52.5 m)・全高 42 m (擬宝珠まで)。
 // 下: 白い柱の列とガラスの壁 → 上に向かって外へ開く白い壁 (窓の帯) → 軒 → 銀色の緩い屋根 (富士山の稜線のように、てっぺんほど急) → 金色の擬宝珠。
-// 付属: 正面の庇、本体の周りの石畳 (小舗石・鎖付きの支柱)、田安門 (extras.gate。高麗門 + 渡櫓門を道筋に沿って簡略に置く)。
+// 付属: 正面の庇、本体の周りの石畳 (小舗石・鎖付きの支柱)、田安門の渡櫓門 (extras.gate。本体の入口の先 86 m。道が下をくぐる)。
 // 屋根・壁の色は航空写真と Mapillary の見た目から (銀 #c4cacd・白 #eceae3)。写真は貼らず、保存もしない。
 import * as THREE from 'three';
 import { canvasTexture } from './util.js';
@@ -184,7 +184,7 @@ export function budokan(world, lm) {
     post.castShadow = true; g.add(post); g.add(chain);
   }
 
-  // ---------- 田安門 (extras.gate: 道筋に沿って、高麗門 → 渡櫓門。実際は枡形で曲がるが、道筋の上に簡略に置く) ----------
+  // ---------- 田安門の渡櫓門 (extras.gate: PLATEAU の建物 d7 (長さ 42 m) の場所。道が下をくぐる。通る向きが本体の座標の z。写真 (Mapillary の案内板「旧江戸城田安門」) で確認。高麗門は位置が分からないので作らない) ----------
   const ex = lm.extras && lm.extras.gate;
   const gcol = [];   // [局所の長方形 {s, t, w, d}, 高さ] (ゲートの座標。後で地図の座標に直す)
   if (ex) {
@@ -195,22 +195,14 @@ export function budokan(world, lm) {
       const r = new THREE.Mesh(new THREE.ConeGeometry(1, h, 4), tile); r.rotation.y = Math.PI / 4; r.scale.set(w / 1.4142, 1, d / 1.4142);
       r.position.set(0, y + h / 2, z); r.castShadow = true; gg.add(r);
     };
-    // 渡櫓門 (t = 0): 石の橋台 2 つ (通路の幅 4 m) と、その上の白壁の櫓・瓦屋根。石垣 (左右へ 12 m)
+    // 渡櫓門 (t = 0。通路は 4 m 幅で、下を道が通る): 石の橋台 2 つ (通路の幅 4 m) と、その上の白壁の櫓・瓦屋根。石垣 (左右へ 12 m)
     for (const sx of [-1, 1]) box(7, 8.0, 8.2, sx * 5.5, 1.2, 0, wall, gg);        // y -2.8〜5.2 → 通路の高さ 5.2 m
     for (const sx of [-1, 1]) box(12, 6.5, 3.2, sx * 15, -0.35, 0.2, wall, gg);     // 左右の石垣
     box(18, 3.8, 8, 0, 7.1, 0, plaster, gg);                                        // 櫓の白壁 (y 5.2〜9.0)
     box(4.4, 0.4, 8.2, 0, 5.2, 0, wood, gg);                                        // 通路の天井・梁
     hip(21, 11, 3.2, 9.0, 0);
-    // 高麗門 (t = -15): 本柱 2 本 (幅 4 m) と控え柱・屋根。両脇の石垣 (8 m)
-    for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 5.6, 10), wood); p.position.set(sx * 2.2, 2.8, -15); p.castShadow = true; gg.add(p); }
-    box(5.8, 0.5, 2.6, 0, 5.6, -15, wood, gg);
-    hip(7.4, 3.8, 1.6, 5.85, -15);
-    for (const sx of [-1, 1]) { box(8, 4.6, 2.4, sx * 7, -0.3, -15, wall, gg); }
-    for (const sx of [-1, 1]) { box(3.4, 0.4, 1.8, sx * 3.7, 3.6, -15, wood, gg); }
     for (const sx of [-1, 1]) gcol.push({ s: sx * 5.5, t: 0, w: 7, d: 8.2, h: 5.2 });
     for (const sx of [-1, 1]) gcol.push({ s: sx * 15, t: 0.2, w: 12, d: 3.2, h: 2.8 });
-    for (const sx of [-1, 1]) gcol.push({ s: sx * 7, t: -15, w: 8, d: 2.4, h: 2.0 });
-    for (const sx of [-1, 1]) gcol.push({ s: sx * 2.2, t: -15, circle: 0.35, h: 5.6 });
   }
 
   // ---------- 当たり判定 (地図の座標。本体の座標 (s = +x 左、t = +z 前) から) ----------
