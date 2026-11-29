@@ -169,7 +169,7 @@ const COL = {
   tile: C('#ece5d6'), tileD: C('#d9cfbd'), band: C('#2f9a5c'), stone: C('#a79f93'), white: C('#f3f2ee'), ceil: C('#eeece6'),
   floor: C('#d6c7ad'), floorD: C('#bfae92'), tactile: C('#e2b733'), salmon: C('#d6ab92'), glass: C('#9fb8bf'), dark: C('#4a4640'),
   steel: C('#b7bbbf'), black: C('#26282b'), green: C('#2f9a5c'), step: C('#8f8b84'), nose: C('#d4b34a'), asphalt: C('#5b5d60'),
-  pave: C('#b8a58c'), paveD: C('#a38f76'), curb: C('#c9c5bc'), grass: C('#6f8a4e'), wing: C('#e6dfd0'), awning: C('#2e5a45'),
+  pave: C('#b8a58c'), conc: C('#b9b6ae'), granite: C('#c3c1bb'), graniteD: C('#a9a7a1'), tact: C('#e2b733'), paveD: C('#a38f76'), curb: C('#c9c5bc'), grass: C('#6f8a4e'), wing: C('#e6dfd0'), awning: C('#2e5a45'),
   shop: C('#6f8790'), lamp: C('#fff6dc'), post: C('#8e8a82'), lattice: C('#4b463f'), taxi: C('#1d2023'), roofL: C('#f2f2ea'),
 };
 
@@ -971,7 +971,7 @@ function buildUndergroundSite(st, world) {
   const addUG = (s0, s1, t0, t1, floor, ceil) => ugs.push({ ring: ring(s0, s1, t0, t1), floor, ceil });
 
   // 階段 (axis 's' = s の向きに、't' = t の向きに下りる)。上の端 uTop から d の向きへ下りる。幅 w、中心 vc。踏み面ごとの中身の詰まった箱 + 両側の壁 + 天井 (頭上 HEAD)
-  const flight = (axis, uTop, d, vc, w, yT, yB, topC, wallTop) => {
+  const flight = (axis, uTop, d, vc, w, yT, yB, topC, wallTop, isOpen = null) => {
     const al = axis === 's', pl = stairPlan(yT, yB), v0 = vc - w / 2, v1 = vc + w / 2;
     const PP = (u, v, y) => (al ? P(u, v, y) : P(v, u, y)), HU = al ? SD : TD, HV = al ? TD : SD;
     const rect = (u0, u1, a, b) => (al ? [u0, u1, a, b] : [a, b, u0, u1]);
@@ -983,9 +983,9 @@ function buildUndergroundSite(st, world) {
       IN.quad(PP(b, v0, y - pl.h), PP(b, v1, y - pl.h), PP(b, v1, y), PP(b, v0, y), COL.step, HU.map((q) => q * d));
       IN.quad(PP(d > 0 ? u1 - 0.07 : u0, v0, y + 0.004), PP(d > 0 ? u1 : u0 + 0.07, v0, y + 0.004), PP(d > 0 ? u1 : u0 + 0.07, v1, y + 0.004), PP(d > 0 ? u1 - 0.07 : u0, v1, y + 0.004), COL.nose, UP);
       col.poly.push([ring(...rect(u0, u1, v0, v1)), y - 0.3, y]);
-      const wt = wallTop ? wallTop(y, u0, u1) : y + HEAD;   // 壁の上
-      for (const [v, hint] of [[v0, neg(HV)], [v1, HV]]) IN.quad(PP(u0, v, y - 0.4), PP(u1, v, y - 0.4), PP(u1, v, wt), PP(u0, v, wt), COL.tile, hint);
-      if (!wallTop || wt < y + HEAD + 0.01) CEILM.quad(PP(u0, v0, y + HEAD), PP(u1, v0, y + HEAD), PP(u1, v1, y + HEAD), PP(u0, v1, y + HEAD), COL.ceil, DN);
+      const wt = wallTop ? wallTop(y, u0, u1) : y + HEAD, op = isOpen && isOpen(u0, u1);   // 壁の上 / 屋根の無い (空の見える) 区間
+      for (const [v, hint] of [[v0, neg(HV)], [v1, HV]]) IN.quad(PP(u0, v, y - 0.4), PP(u1, v, y - 0.4), PP(u1, v, wt), PP(u0, v, wt), op ? COL.conc : COL.tile, hint);
+      if (!op && (!wallTop || wt < y + HEAD + 0.01)) CEILM.quad(PP(u0, v0, y + HEAD), PP(u1, v0, y + HEAD), PP(u1, v1, y + HEAD), PP(u0, v1, y + HEAD), COL.ceil, DN);
     }
     const L = pl.L, e = uTop + d * L, lo = Math.min(uTop, e), hi = Math.max(uTop, e);
     for (const v of [v0, v1]) { const [a, b] = al ? [P(lo, v, 0), P(hi, v, 0)] : [P(v, lo, 0), P(v, hi, 0)]; col.line.push([0.1, yT - yB + 3, a[0], a[2], yB - 0.5, b[0], b[2], yB - 0.5]); }
@@ -1033,22 +1033,35 @@ function buildUndergroundSite(st, world) {
   sign(text([['改札', 60, 56, '#fff', 40, 'left'], ['Ticket Gates', 28, 98, '#fff', 40, 'left']], '#2f9a5c', '#fff'), 384, 128, gs, (gt0 + gt1) / 2, F + 2.7, 2.8, 0.7, 1, true);
   sign(text([['2', 70, 64, '#fff', 60], ['出口  九段下駅  ↓', 40, 62, '#fff', 340, 'left']], '#009bbf', '#fff'), 640, 128, esc, ht1 - 0.2, F + 2.7, 4.2, 0.8, -1);
 
-  // ---- 出口の階段 (地上の端 tTop から -t へ下りて、広間の南の壁の口に着く)。屋根のある出入口 (kiosk) の中は壁を地上より上まで ----
-  const KH = 3.0;
-  const ef = flight('t', etTop, -1, esc, ew, G, F, COL.pave, (y, u0, u1) => (u1 > kt0 ? G + KH : y + HEAD));
-  // 出入口: 両側の壁・屋根・案内 (地上より上)。地面の上の床は地形のまま
+  // ---- 出口の階段 (地上の端 tTop から -t へ下りて、広間の南の壁の口に着く)。実物 (Mapillary) は屋根の無い階段で、コンクリートの低い壁 (打ち放し) が両側に立つ。屋根・ガラスの箱はエレベーターだけ ----
+  const KH = 1.15;   // 低い壁の高さ (地上から)
+  const ef = flight('t', etTop, -1, esc, ew, G, F, COL.pave, (y, u0, u1) => (u1 > kt0 ? G + KH : y + HEAD), (u0, u1) => u1 > kt0);
   const [k0, k1] = [kt0, kt1], ws = ew / 2 + 0.15;
-  for (const sgn of [-1, 1]) box(S, esc + sgn * ws - 0.15, esc + sgn * ws + 0.15, k0, k1, G - 0.3, G + KH + 0.3, C('#cfcac0'));
-  box(S, esc - ws - 0.4, esc + ws + 0.4, k0 - 0.2, k1 + 0.2, G + KH + 0.3, G + KH + 0.6, C('#e6e3dc'), 'b', C('#a8a59c'));   // 屋根
-  hq(CEILM, esc - ws, esc + ws, k0, k1, G + KH + 0.3, COL.ceil, true);
-  for (const sgn of [-1, 1]) wallC(esc + sgn * ws, k0, esc + sgn * ws, k1, G - 0.5, KH + 1, 0.2);
-  sign(text([['2', 90, 60, '#fff', 70], ['九段下駅', 56, 40, '#fff', 330, 'left'], ['東京メトロ 東西線・半蔵門線', 28, 100, '#fff', 330, 'left']], '#009bbf', '#fff'), 768, 128, esc, k1 + 0.22, G + KH + 0.0, ew + 1.5, 0.9, 1);
-  // 階段の口の上の地面を抜く (屋根の下の、天井が地面より上にある所 t = kt0 〜 etTop)
-  { const [hx, hz] = fr.xz(esc, (kt0 + etTop) / 2); addSurfaceHole(hx, hz, fr, ew / 2, (etTop - kt0) / 2); }
+  for (const sgn of [-1, 1]) {
+    box(S, esc + sgn * ws - 0.18, esc + sgn * ws + 0.18, k0, k1, G - 0.3, G + KH, COL.conc);
+    box(S, esc + sgn * ws - 0.24, esc + sgn * ws + 0.24, k0, k1, G + KH, G + KH + 0.08, C('#cfccc4'));   // 笠木
+    wallC(esc + sgn * ws, k0, esc + sgn * ws, k1, G - 0.5, KH + 1, 0.22);
+  }
+  // 敷石 (御影石の色。出入口の前の歩道) と点字ブロック (黄色の線。靖国通りに沿って)
+  const PV = 0.05;
+  const T0 = k0 - 2.5, T1 = k1 + 6.5;
+  hq(S, esc - 7, esc - ew / 2, T0, T1, G + PV, COL.granite); hq(S, esc + ew / 2, esc + 9, T0, T1, G + PV, COL.granite);   // 階段の口 (地面の穴) は避ける
+  hq(S, esc - ew / 2, esc + ew / 2, etTop, T1, G + PV, COL.granite); hq(S, esc - ew / 2, esc + ew / 2, T0, k0, G + PV, COL.granite);
+  for (const t of [k1 + 1.6, k1 + 5.2]) hq(S, esc - 7, esc + 9, t, t + 0.06, G + PV + 0.008, COL.graniteD);   // 目地
+  hq(S, esc - 7, esc + 9, k1 + 3.6, k1 + 4.2, G + PV + 0.016, COL.tact);
+  // エレベーター (ガラスの箱。灰色の腰壁・濃い灰色の薄い屋根)。階段の東の脇
+  const ex0 = esc + ws + 1.6, ex1 = ex0 + 3.0, et0 = k0 + 2.0, et1 = et0 + 3.2;
+  box(S, ex0, ex1, et0, et1, G - 0.3, G + 0.95, C('#a9a8a2'));
+  box(S, ex0 + 0.05, ex1 - 0.05, et0 + 0.05, et1 - 0.05, G + 0.95, G + 2.75, COL.glass, 'ub');
+  box(S, ex0 - 0.15, ex1 + 0.15, et0 - 0.15, et1 + 0.15, G + 2.75, G + 3.0, C('#4b4e52'));
+  col.poly.push([ring(ex0, ex1, et0, et1), G - 0.4, G + 3.0]);
+  sign(text([['エレベーター', 40, 36, '#fff', 192]], '#009bbf', '#fff'), 384, 72, ex0 + 1.5, et0 - 0.03, G + 2.2, 2.2, 0.45, -1);
+  sign(text([['2', 90, 60, '#fff', 70], ['九段下駅', 56, 40, '#fff', 330, 'left'], ['東京メトロ 東西線・半蔵門線', 28, 100, '#fff', 330, 'left']], '#009bbf', '#fff'), 768, 128, esc, k1 + 0.15, G + KH + 0.75, ew + 1.5, 0.9, 1);
   // 地上の端 (出入口の床) の高さの当たり判定: 階段の上の端から出入口の南の端まで
   col.poly.push([ring(esc - ew / 2, esc + ew / 2, etTop - 0.05, k1 + 0.2), G - 0.4, G + 0.05]);
-  // 階段の口の上の空間 (出入口の中。屋根まで)
-  addUG(esc - ew / 2 - 0.15, esc + ew / 2 + 0.15, k0, etTop, FLOORY, G + KH + 0.2);
+  col.poly.push([ring(esc - 7, esc + 9, k1 + 0.2, k1 + 6.5), G - 0.4, G + PV + 0.02]);
+  // 階段の口の上の空間 (屋根は無い)
+  addUG(esc - ew / 2 - 0.15, esc + ew / 2 + 0.15, k0, etTop, FLOORY, G + 12);
 
   // ---- 形をまとめる ----
   const outMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
