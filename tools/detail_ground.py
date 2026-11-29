@@ -19,9 +19,10 @@ def classify(c):
     """航空写真の色 (r, g, b) → 種類 (1 草・2 舗装・3 土・5 明るい舗装)"""
     r, g, b = c
     lum = 0.299 * r + 0.587 * g + 0.114 * b
-    if g > r * 1.04 and g > b * 1.1:
+    # 大船の航空写真は色の幅が狭い (緑 − (赤 + 青) / 2 の 90% 点で 6.5)。草は「緑が赤と青の平均より 4.5 以上強い」所
+    if g - (r + b) / 2 > 4.5 and lum < 190:
         return 1
-    if r > g * 1.04 and g > b * 1.04 and r - b > 38:
+    if r > g + 3 and r - b > 22:
         return 3
     if lum > 165 and max(c) - min(c) < 28:
         return 5
