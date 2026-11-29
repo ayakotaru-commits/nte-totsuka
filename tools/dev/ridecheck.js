@@ -1,6 +1,10 @@
 // 電車の乗り降り (ride.js) の確認: 改札 → ホーム、案内、乗る、走る、車内の視点、地図の端で戻る、止まっている間に降りる、ホーム → 改札。画面も撮る。
 // 使い方: node tools/dev/ridecheck.js <出力フォルダ> [--station 東戸塚] [--line tokaido]   (準備は shot.js と同じ。20 分ほど)
+//   --size 640x360  画像の大きさ (既定 960x540)。自分が確かめるだけの画像は小さく、持ち主に送る比較画像だけ既定で
 //   --line その駅で確かめる線 (横浜は横須賀線と東海道線が止まる。無ければその駅のホームに止まる最初の線)
+//   --quick 短いモード (大船で約 20 分): 戸塚の改札 → ホーム → 乗る → 発車 → 車内 → 降りる (1〜5)・ホームの階段下 → 改札 (6)・戸塚 → その駅への往きを飛ばし、
+//           駅の印・ワープ → ホームの上に立つ → 縁から落ちない → のりかえの表示 → その駅から戸塚行きに乗る → 戸塚に着く → NaN なし だけを確かめる。
+//           ランドマークの作業 (駅の出口・街並み・外観) はこれ。線路を新しく延ばした回と ride.js を変えた回は、付けずに全部 (40〜60 分)。
 const { chromium } = require('playwright');
 const fs = require('fs');
 const http = require('http');
@@ -26,8 +30,10 @@ function terrain() {
 (async () => {
   const args = process.argv.slice(2);
   const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : (args.splice(i, 2)[1] || true); };
+  const SIZE = (flag('--size') || '960x540').split('x').map(Number);   // --size 640x360: 自分が確かめるだけの画像は小さく
   const dump = args.includes('--dump'); if (dump) args.splice(args.indexOf('--dump'), 1);
   const tod = ['--night', '--dusk', '--morning'].find(f => args.includes(f)); for (const f of ['--night', '--dusk', '--morning']) if (args.includes(f)) args.splice(args.indexOf(f), 1);
+  const quick = args.includes('--quick'); if (quick) args.splice(args.indexOf('--quick'), 1);
   const city = flag('--city');
   const props = flag('--props');
   const extraQ = flag('--q') || '';
@@ -52,7 +58,7 @@ function terrain() {
   const base = `http://127.0.0.1:${server.address().port}`;
 
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  const page = await browser.newPage({ viewport: { width: SIZE[0], height: SIZE[1] }, deviceScaleFactor: 1 });
   page.setDefaultTimeout(240000);
   await page.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', r =>
     r.fulfill({ path: path.join(THREE_DIR, r.request().url().replace('https://cdn.jsdelivr.net/npm/three@0.170.0/', '')), contentType: 'application/javascript' }));
@@ -72,6 +78,7 @@ function terrain() {
   await page.addStyleTag({ content: '#hud,#minimap{display:none!important}' });
   const frames = (n) => page.evaluate((n) => new Promise((r) => { let k = 0; const f = () => (++k >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
   const ok = [];
+  let s;
   const check = (name, cond, info) => { ok.push([name, !!cond]); console.log((cond ? 'OK  ' : 'NG  ') + name + (info !== undefined ? '  ' + JSON.stringify(info) : '')); };
   const st = () => page.evaluate(() => {
     const R = window.__ride, p = window.__g.player.pos;
@@ -128,19 +135,22 @@ function terrain() {
   });
   check('延ばした先の駅ごとに地図の印・選んでワープするとその駅のホームの上に立つ・大きい地図を横浜まで縮小できる',
     stMarks.out.length >= 3 && stMarks.out.every((q) => q.mark && q.mini && !q.open && q.on === q.n && Math.abs(q.y) < 0.1) && stMarks.minScale < 0.1, stMarks);
-  await frames(2); await page.waitForTimeout(2000);
-  await page.screenshot({ path: path.join(out, '0_map_all.png'), timeout: 240000 });
-  await page.evaluate(() => window.__g.bigmap.hide());
-  // 地図の画面 (乗り場の印のまわりを拡大)
-  await page.evaluate(() => { const g = window.__g, t = window.__ride.gates[0].top; g.bigmap.show(t.x, t.z); g.bigmap.scale = 1.6; g.bigmap.cx = t.x; g.bigmap.cz = t.z + 60; });
-  await frames(2); await page.waitForTimeout(2000);
-  await page.screenshot({ path: path.join(out, '0_map.png'), timeout: 240000 });
+  if (!quick) {
+    await frames(2); await page.waitForTimeout(2000);
+    await page.screenshot({ path: path.join(out, '0_map_all.png'), timeout: 240000 });
+    await page.evaluate(() => window.__g.bigmap.hide());
+    // 地図の画面 (乗り場の印のまわりを拡大)
+    await page.evaluate(() => { const g = window.__g, t = window.__ride.gates[0].top; g.bigmap.show(t.x, t.z); g.bigmap.scale = 1.6; g.bigmap.cx = t.x; g.bigmap.cz = t.z + 60; });
+    await frames(2); await page.waitForTimeout(2000);
+    await page.screenshot({ path: path.join(out, '0_map.png'), timeout: 240000 });
+  }
   await page.evaluate(() => window.__g.bigmap.hide());
 
+  if (!quick) {
   // 1. 改札 → ホーム
   await page.evaluate(() => { const g = window.__ride.gates[0]; window.__ride.place(g.top.x, g.top.y, g.top.z, 0); });
   await frames(2);
-  let s = await st();
+  s = await st();
   check('改札で「ホームへ」の表示', /ホームへ/.test(s.hint), s);
   await press('KeyF'); await page.waitForFunction(() => !window.__ride.busy); await frames(2);
   s = await st();
@@ -216,6 +226,7 @@ function terrain() {
   await press('KeyF'); await frames(2);
   s = await st();
   check('止まっている間に F で降りる (ホームの上・キャラが見える)', !s.riding && s.onPlat && s.visible, s);
+  }   // !quick (1〜5)
 
   // 5b. 戸塚 → 延ばした先の駅 (ST。--station で選ぶ。無ければ最初の駅)。途中の画面、その駅で降りる、ホームの案内、戻りの電車で戸塚へ
   // 道筋 r の電車を si 番目の駅に止め (発車の 20 秒前)、k 両目の横 2.3 m のホームの上に立たせる
@@ -237,6 +248,7 @@ function terrain() {
   const ST = await page.evaluate(([want, line]) => { const R = window.__ride, pl = R.plats.slice(2).find((p) => (!want || p.name === want) && (!line || p.routes.some((x) => x.r.line === line)));
     return pl ? { name: pl.name, line: line || pl.routes[0].r.line, idx: R.plats.indexOf(pl) } : null; }, [stationName, lineName]);
   check('延ばした先の駅がある', !!ST, ST);
+  if (!quick) {   // 戸塚 → その駅への往き (quick はその駅のホームの上へ直接置く)
   const go = await beside({ line: ST.line, from: '戸塚', to: ST.name });
   await frames(2);
   await press('KeyF'); await frames(2);
@@ -263,6 +275,13 @@ function terrain() {
   await press('KeyF'); await frames(3);
   s = await st();
   check(`${ST.name}で降りる (ホームの上・案内)`, !s.riding && s.onPlat && s.info.includes(ST.name + '駅 ホーム'), s);
+  } else {
+    await page.evaluate((idx) => { const R = window.__ride, pl = R.plats[idx], pf = pl.pf, m = pf.left.length >> 1;
+      const x = (pf.left[m][0] + pf.right[m][0]) / 2, z = (pf.left[m][1] + pf.right[m][1]) / 2; R.place(x, R.platY(pl, x, z), z, 0); }, ST.idx);
+    await frames(3);
+    s = await st();
+    check(`${ST.name}のホームの上に立つ・案内`, s.onPlat && s.info.includes(ST.name + '駅 ホーム'), s);
+  }
   const htY = await page.evaluate(() => { const p = window.__g.player.pos, W = window.__g.world; return { y: p.y, g: W.groundAt(p.x, p.z, p.y + 0.3) }; });
   check(`${ST.name}のホームの上に立つ (地面の下に落ちない)`, Math.abs(htY.y - htY.g) < 0.05, htY);
   // ホームの縁の柵: 線路の側へ歩いても落ちない
@@ -308,6 +327,7 @@ function terrain() {
   s = await st();
   check('戸塚で降りる', !s.riding && s.onPlat && /^戸塚駅 ホーム/.test(s.info), s.info);
 
+  if (!quick) {
   // 6. ホームの階段の下 → 改札
   await page.evaluate(() => { const g = window.__ride.stairs[1]; window.__ride.place(g.bottom.x, g.bottom.y, g.bottom.z, 0); });
   await frames(2);
@@ -331,6 +351,7 @@ function terrain() {
     s = await st();
     check('そのホームの案内 (下り)', /下り/.test(s.info), s.info);
   }
+  }   // !quick (6)
   const nan = await page.evaluate(() => { const p = window.__g.player.pos; return [p.x, p.y, p.z].some((v) => !isFinite(v)); });
   check('NaN なし', !nan);
 

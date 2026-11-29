@@ -1,6 +1,7 @@
 // 線路の延長・駅の画面を撮る (data/rail_ext/。駅を足したときの見た目の確認用)。ridecheck.js と同じ準備で、ミニマップも写す。
 // 撮るもの: 1_platform (駅のホーム。止まっている電車)、2_aerial (駅を上から)、2b_north (駅から北を見下ろす)、3_ride (途中を走る電車を外から)、4_window (車窓)
 // 使い方: node tools/dev/rideshot.js <出力フォルダ> [--station 東戸塚] [--from 東京 --before 150]   (5〜10 分。京葉線の駅は --from 東京)
+//   --size 640x360  画像の大きさ (既定 960x540)。自分が確かめるだけの画像は小さく、持ち主に送る比較画像だけ既定で
 const { chromium } = require('playwright');
 const fs = require('fs');
 const http = require('http');
@@ -26,6 +27,7 @@ function terrain() {
 (async () => {
   const args = process.argv.slice(2);
   const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : (args.splice(i, 2)[1] || true); };
+  const SIZE = (flag('--size') || '960x540').split('x').map(Number);   // --size 640x360: 自分が確かめるだけの画像は小さく
   const dump = args.includes('--dump'); if (dump) args.splice(args.indexOf('--dump'), 1);
   const tod = ['--night', '--dusk', '--morning'].find(f => args.includes(f)); for (const f of ['--night', '--dusk', '--morning']) if (args.includes(f)) args.splice(args.indexOf(f), 1);
   const city = flag('--city');
@@ -53,7 +55,7 @@ function terrain() {
   const base = `http://127.0.0.1:${server.address().port}`;
 
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  const page = await browser.newPage({ viewport: { width: SIZE[0], height: SIZE[1] }, deviceScaleFactor: 1 });
   page.setDefaultTimeout(240000);
   await page.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', r =>
     r.fulfill({ path: path.join(THREE_DIR, r.request().url().replace('https://cdn.jsdelivr.net/npm/three@0.170.0/', '')), contentType: 'application/javascript' }));

@@ -4,6 +4,7 @@
         python tools/rail_ext.py --find 保土ケ谷 35.4436,139.5960   (駅の位置を調べる: 目安の緯度経度のまわり 2 km の注記と「駅部分」。設定に書く lat/lon が分かる)
         python tools/rail_ext.py --plot out.png                    (今の data/raw/rail_ext_full.json の平面図: 道筋・ホーム・建物・道路・坑口。確かめる用)
         python tools/rail_ext.py --routes out.json                 (道筋と駅だけを作って書き出す。地形・建物は作らない。たどり方・ホームを確かめる用、1〜2 分)
+        python tools/rail_ext.py --region 大船観音                 (区間だけ作り直す。ランドマークの名前、または x0,z0,x1,z1 (ローカル座標 m)。下の「区間だけ」)
 出力:   data/raw/rail_ext_full.json (全部入り。git に入れない) → tools/rail_ext_split.py で public/data/rail_ext/ (index.json と 1 km 四方の区間ごとのファイル) に分ける。
         下の形は全部入りのもの (区間のファイルの形は rail_ext_split.py の先頭)
   routes:   [{route: props.json の rail.routes の番号, line, at: "end" (道筋の終わりに足す) | "start" (始めに足す),
@@ -17,6 +18,10 @@
   roads:    道路 [[幅 m, x0, z0, x1, z1, ...], ...] (国土地理院の道路中心線。高架は除く)
   trees:    木 [[x, y, z, 大きさ], ...] (建物・線路・道路から離れた所に、決まりで散らす。実物の位置ではない)
   portals:  トンネルの坑口 [[x, y (レールの下), z, 向き (トンネルの外へ), 幅], ...]
+区間だけ (--region): 範囲を 1 km の区間の升目 (rail_ext_split.CH) に広げ、その区間のファイルだけを作る (ほかの区間のファイルは触らない)。
+  道筋・駅・index.json は全部の線で同じに作る (安い)。取るデータ・計算は範囲 + 余白だけ: 細かい地形・粗い地形の標高 (範囲の外は 0 / 値なし)・建物の GML (範囲のメッシュだけ)・
+  道路 (幅 8 m 未満は範囲 + 余白だけ)・木・坑口 (標高)・作り込み (範囲にかかる作り込みの範囲だけ)。結果の区間ファイルは全部作ったものとバイト単位で同じ (確かめ済み。docs/history/plans/landmark-speedup.md)。
+  data/raw/rail_ext_region.json に出す (全部入りの rail_ext_full.json は上書きしない: 範囲の外の標高が 0 のため)。
 出典: 国土地理院ベクトルタイル (鉄道中心線・軌道の中心線・道路中心線)、国土地理院 標高タイル、国土交通省 PLATEAU 横浜市 (2024)・川崎市 (2022)・東京都 23 区 (2020)
 線路の高さは標高タイル (地表) + 0.55 m を均したもの。橋・トンネルの区間 (鉄道中心線の種類) は両端を直線で結び、勾配は 2.5 % まで。
 """
@@ -46,6 +51,7 @@ from mvt import decode
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CACHE = ROOT / "data" / "raw" / "gsi_ext"
 PCACHE = ROOT / "data" / "raw" / "plateau"
+OUT_REGION = ROOT / "data" / "raw" / "rail_ext_region.json"   # 区間だけのとき (範囲の外の標高は 0 なので、全部入りには書かない)
 OUT = ROOT / "data" / "raw" / "rail_ext_full.json"   # 全部入り (git に入れない)。rail_ext_split.py が public/data/rail_ext/ に区間ごとに分ける
 
 CONFIG = ROOT / "data" / "rail_ext_config.json"
@@ -66,6 +72,44 @@ GRADE = 0.025          # 線路の勾配の上限
 CAR, CARS = 20.0, {"tokaido": 15, "yokosuka": 15, "freight": 20}
 
 REF = json.loads((ROOT / "public" / "data" / "terrain.json").read_text())["ref"]
+
+# 区間だけ作るモード (--region)。None = 全部。{"rect": (x0, z0, x1, z1), "chunks": {(a, b)}}。rect は 1 km の区間の升目に広げたもの
+RG = None
+RG_MARGIN = 100.0      # 範囲の外にも、標高・建物をこの距離 (m) だけ作る (区間の窓・木の判定・市街地の升目が隣へはみ出すため)
+RG_MARGIN_B = 300.0    # 建物は大きいものがあるので広めに (市街地の升目は外接矩形で決まる)
+
+
+def in_rg(x, z, m=0.0):
+    """区間だけのモードで、(x, z) が範囲 (+ 余白 m) の中か。全部のモードでは常に True"""
+    if RG is None:
+        return True
+    x0, z0, x1, z1 = RG["rect"]
+    return x0 - m <= x <= x1 + m and z0 - m <= z <= z1 + m
+
+
+def parse_region(arg, cfg):
+    """--region の値 (x0,z0,x1,z1 または設定の landmarks の名前) → RG。ランドマークの名前なら、作り込みの範囲 (周り・道筋の両側) と向く先 (駅) を囲む"""
+    import rail_ext_split as SP
+    try:
+        x0, z0, x1, z1 = (float(v) for v in arg.split(","))
+    except ValueError:
+        lm = next((m for m in cfg.get("landmarks", []) if m["name"] == arg or m["look"] == arg), None)
+        if lm is None:
+            raise SystemExit(f"--region: x0,z0,x1,z1 か設定の landmarks の名前 ({', '.join(m['name'] for m in cfg.get('landmarks', []))}) を渡す")
+        x, z = to_local(lm["lat"], lm["lon"])
+        r = lm.get("detail_r", 150.0)
+        pts = [(x - r, z - r), (x + r, z + r)]
+        w = lm.get("route_w", 40.0)
+        for q in lm.get("route", []):
+            qx, qz = to_local(*q)
+            pts += [(qx - w, qz - w), (qx + w, qz + w)]
+        if "toward" in lm:
+            tx, tz = to_local(*lm["toward"])
+            pts += [(tx - 150, tz - 150), (tx + 150, tz + 150)]
+        x0, z0, x1, z1 = min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)
+    ch = SP.CH
+    a0, a1, b0, b1 = math.floor(x0 / ch), math.floor(x1 / ch), math.floor(z0 / ch), math.floor(z1 / ch)
+    return {"rect": (a0 * ch, b0 * ch, (a1 + 1) * ch, (b1 + 1) * ch), "chunks": {(a, b) for a in range(a0, a1 + 1) for b in range(b0, b1 + 1)}}
 
 
 def to_local(lat, lon):
@@ -864,9 +908,14 @@ def build_own_line(L, tracks, grid, lines):
     return routes, stations
 
 
-def main(routes_only=None):
+def main(routes_only=None, region=None):
+    global RG
     fetch_dem.CACHE.mkdir(parents=True, exist_ok=True)
     cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+    if region:
+        RG = parse_region(region, cfg)
+        print(f"区間だけ: {sorted(RG['chunks'])} (x {RG['rect'][0]:.0f}〜{RG['rect'][2]:.0f}, z {RG['rect'][1]:.0f}〜{RG['rect'][3]:.0f})")
+    zones_all = [z for z in detail_zones(cfg.get("landmarks", [])) if zone_in_region(z)]   # 区間だけのモードでは、範囲にかかる作り込みの範囲だけ
     props = json.loads((ROOT / "public" / "data" / "props.json").read_text())
     routes = props["rail"]["routes"]
     # タイルの範囲: 地図の範囲と、地図の中心 → 駅 → 次の駅 … の 1 区間ずつの範囲 (まわり 1.5 km)。
@@ -1141,6 +1190,9 @@ def main(routes_only=None):
             i0, i1 = int(on[s0]), int(on[s1])
             span = [j, i0]
             for i in range(i0, i1 + 1):
+                if RG is not None and not in_rg(x0 + i * T_STEP, z, RG_MARGIN):
+                    span.append(0)   # 区間だけのモード: 範囲の外は標高を取らない (有無だけが index.json の下絵・粗い地形の判定に使われる)
+                    continue
                 v = dem0(x0 + i * T_STEP, z)
                 c = carve.get((i, j))
                 span.append(round((min(v, c) if c is not None else v) * 100))
@@ -1162,12 +1214,12 @@ def main(routes_only=None):
     ch = []
     for j in range(cnz):
         for i in range(cnx):
-            ch.append(round(dem0(cx0 + i * C_STEP, cz0 + j * C_STEP) * 100) if cm[j, i] else None)
+            ch.append(round(dem0(cx0 + i * C_STEP, cz0 + j * C_STEP) * 100) if cm[j, i] and in_rg(cx0 + i * C_STEP, cz0 + j * C_STEP, RG_MARGIN) else None)
     coarse = {"step": C_STEP, "x0": cx0, "z0": cz0, "nx": cnx, "nz": cnz, "h": ch}
     print(f"粗い地形: {cnx}x{cnz} (値のある点 {int(cm.sum())})")
 
     # ---------- 建物 (PLATEAU) ----------
-    buildings = plateau_buildings(near_track, allP, ext_routes, stations, cfg.get("gsi_buildings", ()))
+    buildings = plateau_buildings(near_track, allP, ext_routes, stations, cfg.get("gsi_buildings", ()))   # 区間だけのモードでは範囲 + RG_MARGIN_B の建物だけ
     if sites:
         n0 = len(buildings)
         buildings = [b for b in buildings if not any(site_in(f, sum(q[0] for q in b[0]) / len(b[0]), sum(q[1] for q in b[0]) / len(b[0]), "clear") for f in sites)]
@@ -1178,7 +1230,7 @@ def main(routes_only=None):
         print(f"  ランドマークの範囲の建物を除いた: {n0 - len(buildings)} 棟")
     detail_buildings = []
     zone_data = []   # [(範囲, DSM, 航空写真)] 地面と木の作り込みに使う
-    for zone in detail_zones(cfg.get("landmarks", [])):
+    for zone in zones_all:
         dsm_bin = zone[5] / "lidar_dsm.bin"
         if not dsm_bin.exists():
             print(f"  作り込みのデータが無い ({zone[5]})。python tools/detail_data.py で作る。作り込みは飛ばす")
@@ -1218,7 +1270,7 @@ def main(routes_only=None):
         w = max(2.5, min(30.0, w))
         cur = []
         for x, z in rd["pts"]:
-            if near_track(x, z, BAND - 10) and not inside_map(x, z, -5):
+            if near_track(x, z, BAND - 10) and not inside_map(x, z, -5) and (w >= 8 or in_rg(x, z, RG_MARGIN_B)):   # 幅 8 m 以上は大きい地図の下絵 (index.json) に全部要る
                 cur += [round(x, 1), round(z, 1)]
             else:
                 if len(cur) >= 4:
@@ -1233,7 +1285,7 @@ def main(routes_only=None):
     #  2. vt_lvorder = 0 のまま川の上を渡る道 (大船観音の道筋の柏尾川の橋はこちら): 2 m おきに測った地面の高さが、前後の岸の高さを結んだ線より 2.5 m 以上低い区間
     # 路面 = 岸と岸の間を結んだ高さ [幅, [x, z, y], ...] (2 m おき)。railext.js が桁・高欄を作り、歩ける当たり判定も入れる
     detail_bridges = []
-    zones_b = detail_zones(cfg.get("landmarks", []))
+    zones_b = zones_all
 
     def bridge_of(pts, w, g0, g1, i0, i1):
         """pts の i0〜i1 番目の点 (2 m おきに引き直した列) を、高さ g0 → g1 の路面にする"""
@@ -1288,7 +1340,7 @@ def main(routes_only=None):
         for pr in site.get("promenade", []):
             if f:
                 out_walks.append([pr[0]] + [round(v, 1) for s_, t_ in pr[1:] for v in (f["cx"] + f["sx"] * s_ + f["nx"] * t_, f["cz"] + f["sz"] * s_ + f["nz"] * t_)])
-    dwalks = detail_walks(out_roads, detail_zones(cfg.get("landmarks", [])))
+    dwalks = detail_walks(out_roads, zones_all)
     out_walks += dwalks
     print(f"歩道: {len(out_walks)} (作り込みの道沿い {len(dwalks)})")
 
@@ -1350,6 +1402,8 @@ def main(routes_only=None):
                 continue
             x += (hsh % 97) / 97 * 6 - 3
             z += (hsh % 89) / 89 * 6 - 3
+            if not in_rg(x, z):
+                continue
             key = (int(x // 5), int(z // 5))
             if key in bgrid or key in rgrid or key in tgrid or inside_map(x, z, -10):
                 continue
@@ -1370,7 +1424,7 @@ def main(routes_only=None):
         P, Y = er["P"], er["y"]
         flags = []
         for k in range(len(P)):
-            g = dem(*P[k])
+            g = dem(*P[k]) if in_rg(P[k][0], P[k][1], RG_MARGIN) else None   # 区間だけのモード: 範囲の外はトンネルとみなさない (坑口も範囲の外にしか出ない)
             flags.append(g is not None and g - (Y[k] - RAIL_TOP) > TUNNEL_D)
         if "ug" in er:   # 新しい線は own_profile のトンネルの判定
             flags = list(er["ug"])
@@ -1422,16 +1476,17 @@ def main(routes_only=None):
             lx, lz = dz / L, -dx / L
             poles.append([round(P[k][0] + lx * 2.5, 2), round(Y[k] - RAIL_TOP, 2), round(P[k][1] + lz * 2.5, 2), round(math.atan2(dx, dz), 3)])
 
-    OUT.write_text(json.dumps({
+    out_path = OUT_REGION if RG else OUT
+    out_path.write_text(json.dumps({
         "source": "国土地理院ベクトルタイル・標高タイル、国土交通省 PLATEAU 横浜市 (2024)・鎌倉市 (2024)・川崎市 (2022)・東京都 23 区 (2020)",
         "routes": out_routes, "stations": stations, "terrain": terrain, "coarse": coarse, "buildings": buildings, **({"detail_buildings": detail_buildings} if detail_buildings else {}), **({"detail_cover": detail_cover} if detail_cover else {}), **({"detail_props": detail_props} if detail_props else {}), **({"detail_bridges": detail_bridges} if detail_bridges else {}),
         "poles": poles, "roads": out_roads, **({"walks": out_walks} if out_walks else {}), "trees": trees, "portals": portals, **({"piers": piers} if piers else {}),
         **({"landmarks": lmarks} if lmarks else {}),
         **({"lines": {L["id"]: {k: L[k] for k in ("name", "band", "cars", "period", "phase", "dirs") if k in L} for L in cfg["lines"]}} if cfg.get("lines") else {}),
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"-> {OUT} ({OUT.stat().st_size / 1e6:.2f} MB)")
+    print(f"-> {out_path} ({out_path.stat().st_size / 1e6:.2f} MB)")
     import rail_ext_split
-    rail_ext_split.write(json.loads(OUT.read_text(encoding="utf-8")))
+    rail_ext_split.write(json.loads(out_path.read_text(encoding="utf-8")), region=RG["chunks"] if RG else None)
 
 
 def plateau_buildings(near_track, allP, ext_routes, stations=(), gsi_areas=()):
@@ -1439,10 +1494,16 @@ def plateau_buildings(near_track, allP, ext_routes, stations=(), gsi_areas=()):
     from remotezip import open_remote_zip
     from fetch_plateau import NS, ring
     meshes = set()
-    for x, z in allP:
-        for dx in (-BAND, 0, BAND):
-            for dz in (-BAND, 0, BAND):
-                meshes.add(mesh3(*to_ll(x + dx, z + dz)))
+    if RG is None:
+        for x, z in allP:
+            for dx in (-BAND, 0, BAND):
+                for dz in (-BAND, 0, BAND):
+                    meshes.add(mesh3(*to_ll(x + dx, z + dz)))
+    else:   # 区間だけ: 範囲 + 余白を 250 m おきに (メッシュは約 1 km)
+        x0_, z0_, x1_, z1_ = RG["rect"]
+        for x in np.arange(x0_ - RG_MARGIN_B, x1_ + RG_MARGIN_B + 250, 250.0):
+            for z in np.arange(z0_ - RG_MARGIN_B, z1_ + RG_MARGIN_B + 250, 250.0):
+                meshes.add(mesh3(*to_ll(float(x), float(z))))
     PCACHE.mkdir(parents=True, exist_ok=True)
     files = []   # 読む GML (市ごと・メッシュごと。市の境目のメッシュは、両方の市のファイルにそれぞれの市の建物が入っている)
     for city, url in PLATEAU_SRC:
@@ -1522,7 +1583,7 @@ def plateau_buildings(near_track, allP, ext_routes, stations=(), gsi_areas=()):
             outer = ring(fp.find(".//gml:Polygon", NS).find("gml:exterior//gml:posList", NS))
             pts = [to_local(p[0], p[1]) for p in outer]
             cx, cz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
-            if inside_map(cx, cz) or not near_track(cx, cz, BAND):
+            if inside_map(cx, cz) or not in_rg(cx, cz, RG_MARGIN_B) or not near_track(cx, cz, BAND):
                 el.clear()
                 continue
             zs = [float(v) for pl in solid.iterfind(".//gml:posList", NS) for v in pl.text.split()[2::3]]
@@ -1593,7 +1654,7 @@ def gsi_buildings(area, near_track, ext_routes, over_track):
                     continue
                 pts = [to_local(*q) for q in ll]
                 cx, cz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
-                if inside_map(cx, cz) or not near_track(cx, cz, BAND):
+                if inside_map(cx, cz) or not in_rg(cx, cz, RG_MARGIN_B) or not near_track(cx, cz, BAND):
                     continue
                 if ref is not None:
                     _, k = nearest_on(ref["P"], cx, cz)
@@ -1750,6 +1811,16 @@ def detail_in(zone, x, z):
     return any(ring_dist(x, z, [route[i], route[i + 1], route[i]]) <= w for i in range(len(route) - 1))
 
 
+def zone_in_region(zone):
+    """作り込みの範囲が、区間だけのモードの範囲にかかるか (全部のモードでは常に True)。かかる範囲は、はみ出す分も含めて全部作る (区間に切るのは書き出しのとき)"""
+    if RG is None:
+        return True
+    cx, cz, r, route, w, _ = zone
+    pts = [(cx - r, cz - r), (cx + r, cz + r)] + [(q[0] + s * w, q[1] + s * w) for q in route for s in (-1, 1)]
+    x0, z0, x1, z1 = RG["rect"]
+    return min(p[0] for p in pts) <= x1 and max(p[0] for p in pts) >= x0 and min(p[1] for p in pts) <= z1 and max(p[1] for p in pts) >= z0
+
+
 def landmark_in(m, x, z, key):
     """(x, z) がランドマークの範囲 (半径 m[key]) の中か"""
     return math.hypot(x - m["x"], z - m["z"]) <= m[key]
@@ -1873,5 +1944,7 @@ if __name__ == "__main__":
         plot(a[1])
     elif a[:1] == ["--routes"]:
         main(routes_only=a[1])
+    elif a[:1] == ["--region"]:
+        main(region=a[1])
     else:
         main()

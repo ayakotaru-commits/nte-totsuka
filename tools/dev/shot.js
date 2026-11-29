@@ -4,6 +4,7 @@
 //   mkdir -p tools/dev/.cache && cd tools/dev/.cache && npm pack three@0.170.0 -q && tar xzf three-0.170.0.tgz
 //
 // 使い方: node tools/dev/shot.js <出力フォルダ> <視点.json> [--city <city.json>] [--dump]
+//   --size 640x360  画像の大きさ (既定 960x540)。自分が確かめるだけの画像は小さく、持ち主に送る比較画像だけ既定で
 //   --city  public/data/city.json の代わりに別のファイルを読ませる (修正前後の比較用)
 //   --props public/data/props.json の代わりに別のファイルを読ませる (同上)
 //   --terrain public/data/terrain.json の代わりに別のファイルを読ませる (同上。地形を直したときは city・props と 3 つそろえる)
@@ -42,6 +43,7 @@ function terrain(file) {
 (async () => {
   const args = process.argv.slice(2);
   const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : (args.splice(i, 2)[1] || true); };
+  const SIZE = (flag('--size') || '960x540').split('x').map(Number);   // --size 640x360: 自分が確かめるだけの画像は小さく
   const dump = args.includes('--dump'); if (dump) args.splice(args.indexOf('--dump'), 1);
   const tod = ['--night', '--dusk', '--morning'].find(f => args.includes(f)); for (const f of ['--night', '--dusk', '--morning']) if (args.includes(f)) args.splice(args.indexOf(f), 1);
   const city = flag('--city');
@@ -68,7 +70,7 @@ function terrain(file) {
   const base = `http://127.0.0.1:${server.address().port}`;
 
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  const page = await browser.newPage({ viewport: { width: SIZE[0], height: SIZE[1] }, deviceScaleFactor: 1 });
   page.setDefaultTimeout(240000);
   await page.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', r =>
     r.fulfill({ path: path.join(THREE_DIR, r.request().url().replace('https://cdn.jsdelivr.net/npm/three@0.170.0/', '')), contentType: 'application/javascript' }));
