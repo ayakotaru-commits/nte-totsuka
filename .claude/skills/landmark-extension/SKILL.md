@@ -85,4 +85,5 @@ description: ランドマーク名を言われたら、最寄り駅を調べ、�
 
 ## 新しいセッションの準備
 `pip install remotezip` (numpy・Pillow も使う)。**工程 2・3**: `python tools/detail_data.py --landmark <名前>` (点群・航空写真を範囲だけ。44 秒) → `python tools/rail_ext.py --region <名前>` (区間だけ。取るデータも範囲だけ)。**工程 1・4** だけ `python tools/rail_ext.py` (全部。東京まで約 18 分、PLATEAU 約 4 GB。取得済みなら 3 分)。地図の中を触る工程だけ `fetch_*.py` 全部。
+全部の作り直し (工程 1・4) の前に、作り込みのあるランドマーク**全部**の `detail_data.py --landmark` を回す (無い所は作り込みが空になり区間が変わる)。区間だけの結果は電柱の印が全部と違う (#150) ので、コミットは全部の結果を正とする。
 一致の確認: `cp -r public/data/rail_ext <控え>` → 作り直し → `diff -r`。区間だけの仕組みと限界は `landmark-speedup.md`。

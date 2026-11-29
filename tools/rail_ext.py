@@ -214,6 +214,26 @@ def load_gsi(bbox=None, tiles=None):
     return tracks, lines, roads
 
 
+def water_polys(box):
+    """国土地理院ベクトルタイルの水域 (WA) のうち、範囲 box = (x0, z0, x1, z1) にかかるもの → [(外周, [穴, ...])] (ローカル座標)。濠・池・川の水面 (作り込みの地面の「水」)"""
+    ll = [to_ll(box[0], box[1]), to_ll(box[2], box[3])]
+    bb = (min(a[0] for a in ll), min(a[1] for a in ll), max(a[0] for a in ll), max(a[1] for a in ll))
+    out = []
+    for tx, ty in sorted(bbox_tiles(bb)):
+        p = CACHE / f"16_{tx}_{ty}.pbf"
+        raw = p.read_bytes() if p.exists() else b""
+        lay = decode(raw).get("WA") if raw else None
+        if not lay:
+            continue
+        ext = lay["extent"]
+        for f in lay["features"]:
+            if f["type"] != 3 or not f["geom"]:
+                continue
+            rings = [[to_local(*to_latlon(tx + a / ext, ty + b / ext, 16)) for a, b in g] for g in f["geom"]]
+            out.append((rings[0], rings[1:]))
+    return out
+
+
 def join_tracks(tracks):
     """線分の索引 (5 m 四方の升目)。タイルの境目では、隣のタイルの線と端点でつながらず 20 m ほど重なるので、端点ではなく線の近さでつなぐ"""
     grid = {}
@@ -1158,14 +1178,27 @@ def main(routes_only=None, region=None):
                         return True
         return False
 
+    # 作り込みの範囲 (ランドマークの周りと道筋の両側。+ 20 m) は線路から BAND の外でも、建物・道路・地形を作る (日本武道館: 駅から約 260 m、周りは線路の帯の外)
+    band_zones = [(zn[0], zn[1], zn[2] + 20.0, zn[3], zn[4] + 20.0, zn[5]) for zn in detail_zones(cfg.get("landmarks", []))]
+    near_track_only = near_track
+
+    def near_track(x, z, r):   # noqa: F811  線路の近く (r m 以内) か、作り込みの範囲の中か
+        return near_track_only(x, z, r) or any(detail_in(zn, x, z) for zn in band_zones)
+
     # ---------- 地形 ----------
-    minx = min(p[0] for p in allP) - BAND - 20
-    maxx = max(p[0] for p in allP) + BAND + 20
-    minz = min(p[1] for p in allP) - BAND - 20
-    maxz = max(p[1] for p in allP) + BAND + 20
+    zp = [(zn[0] + dx_, zn[1] + dz_) for zn in band_zones for dx_, dz_ in ((-zn[2], -zn[2]), (zn[2], zn[2]))] + [(q[0] + d_, q[1] + d_) for zn in band_zones for q in zn[3] for d_ in (-zn[4], zn[4])]
+    minx = min(min(p[0] for p in allP) - BAND - 20, min(p[0] for p in zp) - 20) if zp else min(p[0] for p in allP) - BAND - 20
+    maxx = max(max(p[0] for p in allP) + BAND + 20, max(p[0] for p in zp) + 20) if zp else max(p[0] for p in allP) + BAND + 20
+    minz = min(min(p[1] for p in allP) - BAND - 20, min(p[1] for p in zp) - 20) if zp else min(p[1] for p in allP) - BAND - 20
+    maxz = max(max(p[1] for p in allP) + BAND + 20, max(p[1] for p in zp) + 20) if zp else max(p[1] for p in allP) + BAND + 20
     x0, z0 = math.floor(minx / T_STEP) * T_STEP, math.floor(minz / T_STEP) * T_STEP
     nx, nz = int((maxx - x0) / T_STEP) + 1, int((maxz - z0) / T_STEP) + 1
     near = near_mask(allP, x0, z0, T_STEP, nx, nz, BAND)
+    for zn in band_zones:   # 作り込みの範囲 (周りの円と、道筋の両側) も
+        near |= near_mask([(zn[0], zn[1])], x0, z0, T_STEP, nx, nz, zn[2])
+        for q0, q1 in zip(zn[3], zn[3][1:]):
+            L = math.hypot(q1[0] - q0[0], q1[1] - q0[1])
+            near |= near_mask([(q0[0] + (q1[0] - q0[0]) * t / max(1, int(L / 10)), q0[1] + (q1[1] - q0[1]) * t / max(1, int(L / 10))) for t in range(max(1, int(L / 10)) + 1)], x0, z0, T_STEP, nx, nz, zn[4])
     xs = x0 + np.arange(nx) * T_STEP
     zs = z0 + np.arange(nz) * T_STEP
     inmap = ((BOUNDS["minX"] + 30 <= xs)[None, :] & (xs <= BOUNDS["maxX"] - 30)[None, :]
@@ -1355,13 +1388,13 @@ def main(routes_only=None, region=None):
             xs = [cx - r, cx + r] + [q[0] for q in route]
             zs = [cz - r, cz + r] + [q[1] for q in route]
             box = (min(xs) - w, min(zs) - w, max(xs) + w, max(zs) + w)
-            cv, tr, st = detail_ground.run(box, dsm, ortho, dem, all_rings, out_roads, lambda x, z, zone=zone: detail_in(zone, x, z), REF)
+            cv, tr, st = detail_ground.run(box, dsm, ortho, dem, all_rings, out_roads, lambda x, z, zone=zone: detail_in(zone, x, z), REF, water_polys(box))
             detail_cover.append(cv)
             detail_trees += tr
             wi = zone[5] / "walls_input.json"   # tools/detail_walls.py の入力 (作り込みの建物と、隠れの判定に使う箱・木)
             near_b = [b for b in buildings if box[0] - 80 <= sum(q[0] for q in b[0]) / len(b[0]) <= box[2] + 80 and box[1] - 80 <= sum(q[1] for q in b[0]) / len(b[0]) <= box[3] + 80]
             wi.write_text(json.dumps({"buildings": detail_buildings, "boxes": [{"id": f"bx{n}", "outer": b[0], "y": b[1], "h": b[2]} for n, b in enumerate(near_b)], "trees": tr}, separators=(",", ":")), encoding="utf-8")
-            print(f"  作り込みの地面: 升目 {st['cells']} (草 {st['n'][1]}・舗装 {st['n'][2]}・土 {st['n'][3]}・木の下 {st['n'][4]}・明るい舗装 {st['n'][5]})、点群の高さのずれ {st['bias']} m、木 {st['trees']} 本")
+            print(f"  作り込みの地面: 升目 {st['cells']} (草 {st['n'][1]}・舗装 {st['n'][2]}・土 {st['n'][3]}・木の下 {st['n'][4]}・明るい舗装 {st['n'][5]}・水 {st['n'][6]})、点群の高さのずれ {st['bias']} m、木 {st['trees']} 本")
         bl = [{"id": f"p{n}", "outer": r_, "y": 0, "h": 8} for n, r_ in enumerate(all_rings)]
         detail_props = DP.build(out_roads, bl, [z[0] for z in zone_data], lambda x, z: dem(x, z) or 0.0, detail_in)
         print("  作り込みの小物: " + "・".join(f"{k} {len(detail_props[k])}" for k in ("poles", "wires", "paint", "tomare", "guardRails", "vending", "mirrors")))
@@ -1723,6 +1756,15 @@ def landmark_frames(lms):
             m["yaw"] = round(math.atan2(tx - x, tz - z), 4)
         else:
             m["yaw"] = round(math.radians(lm.get("yaw_deg", 0)), 4)
+        ex = {}   # 本体の外の付属物 (田安門など): 本体の座標 (s = 左、t = 前。yaw は本体からの相対) と地面の高さの差 dy
+        for e in lm.get("extras", []):
+            ex_x, ex_z = to_local(e["lat"], e["lon"])
+            h2 = sorted(dem0(ex_x + dx, ex_z + dz) for dx in range(-3, 4, 3) for dz in range(-3, 4, 3))
+            ddx, ddz = ex_x - x, ex_z - z
+            ex[e["name"]] = {"s": round(math.cos(m["yaw"]) * ddx - math.sin(m["yaw"]) * ddz, 2), "t": round(math.sin(m["yaw"]) * ddx + math.cos(m["yaw"]) * ddz, 2),
+                             "dy": round(h2[len(h2) // 2] - m["gy"], 2), "yaw": round(math.radians(e.get("yaw_deg", 0)) - m["yaw"], 4)}
+        if ex:
+            m["extras"] = ex
         out.append(m)
         print(f"  ランドマーク {m['name']}: x {m['x']}, z {m['z']}, 地面 {m['gy']} m, 向き {math.degrees(m['yaw']):.0f}°")
     return out

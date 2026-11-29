@@ -163,13 +163,13 @@ def split(E):
         chunk(ck(cx, cz))["buildings"].append(bd + [pos_hash(cx, cz) % 2147483646 + 1])
 
     # ---------- 作り込みの建物 (city.json の建物と同じ形。上の段 (part) は元の建物と同じ区間に入れる) ----------
-    owner = {}
+    # 上の段 (part) は元の建物の直後に並ぶ。id は作り込みの範囲ごとに d0 から振るので、範囲が複数あると重なる → id で引かず、並びで元の建物を追う
+    cur = None
     for d in E.get("detail_buildings", []):
         if "part" not in d:
             xs, zs = [q[0] for q in d["outer"]], [q[1] for q in d["outer"]]
-            owner[d["id"]] = ck((min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2)
-    for d in E.get("detail_buildings", []):
-        chunk(owner[d.get("part") or d["id"]]).setdefault("detail_buildings", []).append(d)
+            cur = ck((min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2)
+        chunk(cur).setdefault("detail_buildings", []).append(d)
 
     # ---------- 道路: 線分の中点の区間ごとに切る ----------
     for rd in E["roads"]:

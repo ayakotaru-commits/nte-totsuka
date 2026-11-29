@@ -9,18 +9,15 @@
 import * as THREE from 'three';
 import { setTerrainExt } from '../terrain.js';
 import { buildStation } from './station.js';
-import { buildStationSite, siteCut, siteBlocked } from './stationsite.js';
+import { buildStationSite, siteCut, siteBlocked, siteCeilCut } from './stationsite.js';
 import { buildLandmarks } from './landmark.js';
 import { canvasTexture } from './util.js';
 import { buildBuildings, makeBuildingMats } from '../city.js';
-import { budokanRoof } from './budokanroof.js';
 import { buildProps } from './props.js';
 import { releaseGeometryAfterUpload } from '../lowmem.js';
 
 const RAIL_TOP = 0.55;   // レールの上面 (地面から)。tools/rail_ext.py と同じ
 const DECK_T = 1.2;     // 高架の橋桁の厚さ (砕石の下面から)。tools/rail_ext.py と同じ
-// 屋根を足す建物 (輪郭の中心の位置 [m])。日本武道館 (PLATEAU の箱は平ら): detail/budokanroof.js
-const LANDMARKS = [{ kind: 'budokan', x: 19577, z: -32345 }];
 const UCELL = 10, UPAD = 2;   // 市街地の升目 (tools/rail_ext_split.py と同じ)
 
 const unbits = (s, n) => { const b = atob(s), out = new Uint8Array(n); for (let k = 0; k < n; k++) out[k] = (b.charCodeAt(k >> 3) >> (k & 7)) & 1; return out; };
@@ -105,8 +102,6 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
     fine: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
     far: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
     walls: new THREE.MeshStandardMaterial({ map: win, vertexColors: true, roughness: 0.85 }),
-    lmRoof: new THREE.MeshStandardMaterial({ color: '#aab1b9', roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide }),
-    lmGold: new THREE.MeshStandardMaterial({ color: '#d9b13b', roughness: 0.35, metalness: 0.6 }),
     roofs: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
     ballast: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
     rails: new THREE.MeshStandardMaterial({ color: '#a9a9a6', roughness: 0.4, metalness: 0.8, side: THREE.DoubleSide }),
@@ -142,8 +137,8 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
     return { pf, wl, wr, fy, cy, ring, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs),
       floor: Math.min(...fy), ceil: Math.min(...cy) };
   }
-  // 地面の種類ごとの色 (terrain.js の COVER_COLOR と同じ。1 草・2 舗装・3 土・4 木の下・5 明るい舗装)
-  const COVER_COL = [null, '#8aa364', '#6e6f73', '#b39c7a', '#6d8552', '#b3b0a8'].map((c) => c && new THREE.Color(c));
+  // 地面の種類ごとの色 (terrain.js の COVER_COLOR と同じ。1 草・2 舗装・3 土・4 木の下・5 明るい舗装・6 水 (濠・池。railext だけ))
+  const COVER_COL = [null, '#8aa364', '#6e6f73', '#b39c7a', '#6d8552', '#b3b0a8', '#566f6a'].map((c) => c && new THREE.Color(c));
   const propCols = new Set();
   const GEO = {   // 区間を捨てても dispose しない
     sleeper: new THREE.BoxGeometry(2.2, 0.14, 0.22),
@@ -299,7 +294,7 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
     // 建物: 輪郭を高さまで立ち上げた箱。壁に窓の模様 (3 m 四方に 1 つ)、平らな屋根
     if (D.buildings.length) {
       const wp = [], wn = [], wu = [], wc = [], rp = [], rc = [];
-      const cl = new THREE.Color(), lmList = [];
+      const cl = new THREE.Color();
       for (const [ring0, bse, h, lift, seed0] of D.buildings) {
         let seed = seed0;
         const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -310,10 +305,6 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
         const y0 = bse + (lift || 0), y1 = bse + h;
         cl.set(WALLS[Math.floor(rnd() * WALLS.length)]).multiplyScalar(0.92 + rnd() * 0.12);
         const house = h < 10;
-        if (h > 20 && ring.length >= 8) {   // 屋根を足す建物か (輪郭の中心が LANDMARKS の位置の 6 m 以内)
-          let mx = 0, mz = 0; for (const [x, z] of ring) { mx += x; mz += z; } mx /= ring.length; mz /= ring.length;
-          if (LANDMARKS.some((q) => Math.hypot(q.x - mx, q.z - mz) < 6)) lmList.push([ring, y1]);
-        }
         let u = 0;
         for (let i = 0; i < ring.length; i++) {
           const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length], L = Math.hypot(bx - ax, bz - az);
@@ -338,7 +329,6 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(wu, 2));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3));
       mesh(geo, MAT.walls, 'ext_buildings', true);
-      for (const [ring, y1] of lmList) { const r = budokanRoof(ring, y1); mesh(r.roof, MAT.lmRoof, 'ext_landmark_roof', true); mesh(r.gold, MAT.lmGold, 'ext_landmark_gold', true); }
       const g2 = new THREE.BufferGeometry();
       g2.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
       g2.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3));
@@ -765,9 +755,12 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
       quad([a[0], m0, a[1]], [c[0], m1, c[1]], [c[0], s1, c[1]], [a[0], s0, a[1]], BAND);   // 線の色の帯
       quad([a[0], s0, a[1]], [c[0], s1, c[1]], [c[0], c1, c[1]], [a[0], c0, a[1]], WALL);
     }
+    const ceilCut = st.site ? siteCeilCut(st) : null;   // 出口の階段が天井を抜ける所は穴 (stationsite.js)
     for (let k = 0; k + 1 < n; k++) {
       const l0 = b.wl[k], l1 = b.wl[k + 1], r0 = b.wr[k], r1 = b.wr[k + 1];
-      quad([l0[0], b.cy[k], l0[1]], [l1[0], b.cy[k + 1], l1[1]], [r1[0], b.cy[k + 1], r1[1]], [r0[0], b.cy[k], r0[1]], CEIL);
+      const parts = ceilCut ? ceilCut(l0, r0, l1, r1) : null;
+      if (parts) for (const q of parts) quad(...q.map(([x, z, u]) => [x, b.cy[k] + (b.cy[k + 1] - b.cy[k]) * u, z]), CEIL);
+      else quad([l0[0], b.cy[k], l0[1]], [l1[0], b.cy[k + 1], l1[1]], [r1[0], b.cy[k + 1], r1[1]], [r0[0], b.cy[k], r0[1]], CEIL);
       quad([l0[0], b.fy[k] - 0.02, l0[1]], [l1[0], b.fy[k + 1] - 0.02, l1[1]], [r1[0], b.fy[k + 1] - 0.02, r1[1]], [r0[0], b.fy[k] - 0.02, r0[1]], FLOOR);
     }
     // 両端の壁: 壁から線路のトンネルの口 (線路の中心 ± 2.5 m、高さ 5.3 m) を抜いた残り

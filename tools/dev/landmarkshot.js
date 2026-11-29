@@ -22,6 +22,15 @@ const VIEWS = [
   { name: 'k6_back', at: [0, -25], look: [0, 1], pitch: 0.2, dist: 18 },
 ];
 
+// 日本武道館 (本体の中心が原点。+t = 正面。田安門は extras.gate の位置)
+const VIEWS_BUDOKAN = [
+  { name: 'b1_front', at: [0, 85], look: [0, -1], pitch: 0.1, dist: 30 },
+  { name: 'b2_aerial', at: [0, 140], look: [0, -1], pitch: 0.45, dist: 120 },
+  { name: 'b3_side', at: [110, 20], look: [-1, 0], pitch: 0.08, dist: 40 },
+  { name: 'b4_porch', at: [0, 70], look: [0, -1], pitch: -0.02, dist: 14 },
+  { name: 'b5_gate', at: [129.9, 8], look: [0, 1], pitch: 0.12, dist: 16 },
+];
+
 (async () => {
   const args = process.argv.slice(2);
   const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : (args.splice(i, 2)[1] || true); };
@@ -65,7 +74,7 @@ const VIEWS = [
   await page.evaluate(() => { window.__trains.hold = Date.now() / 1000; });
   const frames = (n) => page.evaluate((n) => new Promise((r) => { let k = 0; const fn = () => (++k >= n ? r() : requestAnimationFrame(fn)); requestAnimationFrame(fn); }), n);
   const extIdle = async () => { for (let k = 0; k < 200; k++) { await frames(2); if (await page.evaluate(() => !window.__railext || window.__railext.stats.idle)) return; } console.log('区間の読み込みが終わらない'); };
-  for (const v of VIEWS) {
+  for (const v of (lm.look === 'budokan' ? VIEWS_BUDOKAN : VIEWS)) {
     if (only && !only.split(',').includes(v.name)) continue;
     const [x, z] = XZ(...v.at), y = lm.gy;
     const [lx, lz] = [fs_[0] * v.look[0] + ft[0] * v.look[1], fs_[1] * v.look[0] + ft[1] * v.look[1]];

@@ -84,6 +84,7 @@ description: 線路を地図の外へ延ばして、電車で行ける駅を足�
 - 位置の決め方 (舞浜でやったこと): 航空写真 (国土地理院 `seamlessphoto` z18) を駅の向きの座標に並べ直し、国土地理院の建物の輪郭・道路を重ねた図を作る。Mapillary の写真の位置を s, t に直し、向き (`compass_angle`) を +s からの角度にして、どこから何を見た写真かを読む (北口の改札は s 30〜36、t 19 付近、デッキへの階段・車の回る所は s 60〜100)
 - 確認: `node tools/dev/sitecheck.js` (歩かせる。17 項目。止まるかの確認は「歩き」で。走り・ダッシュではパルクールで手すりを飛び越える)、`node tools/dev/siteshot.js <出力> [--only 名前]` (視点は先頭の `VIEWS` に s, t で書く。修正前のデータでもホームの中心線から同じ座標を作る)
 - **橋上駅舎** (大船で作った形。`site.kind: bridge`): `buildBridgeSite`。設定は `data/rail_ext_config.json` の大船の `site._doc`。座標は最初のホームの s (南が +)・t (東が +)。ホームの南端の先に広間 (床 = ホームの上面 + `deck`)、4 つのホームの階段は南へ上る。`site_frames` が `gw` (西口の階段の下の地面) を足す。確認: `node tools/dev/bridgecheck.js`、`siteshot.js <出力> --station 大船`。ホームの南端の柵 (高さ 1.2 m) に階段が当たらないよう、階段の先は柵の手前で床の高さに着く設計
+- **地下駅の出口** (九段下で作った形。`site.kind: underground`): `buildUndergroundSite`。広間はホームの箱の上、階段は `world.addUnderground(…, true)` (先に調べる) の 5 m ごとの空間、箱の天井の穴は `siteCeilCut`。ホームは坂なので階段の下の高さは `platY`。設定は九段下の `site._doc`。確認: `node tools/dev/undergroundcheck.js`。設定に `kind` を書き忘れると舞浜の作りで落ちる
 - ほかの駅に使うとき: 島式 1 面 2 線の高架駅なら同じ形で数字を変えるだけのはず (試していない)。地上の駅・橋上駅舎・地下の駅は形が違うので、`stationsite.js` に別の作りが要る
 
 ## いまの作りでできないこと (足すときはコードを直す)
