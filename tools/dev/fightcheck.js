@@ -169,14 +169,15 @@ const ok = (c, msg) => { console.log((c ? 'OK  ' : 'NG  ') + msg); if (!c) fails
     const x0 = await page.evaluate(() => window.__fight.game.fighters[0].x);
     const box = await (await page.$('[data-k="right"]')).boundingBox();
     await page.touchscreen.tap(box.x + 5, box.y + 5);   // 短いタップでも動く
-    await page.evaluate(() => { window.__fight.pad.right = 1; });   // 押しっぱなし相当
-    await page.waitForTimeout(500);
+    await page.evaluate(() => { window.__fight.pad.right = 1; });   // 押しっぱなし相当。描画が遅い (ソフトウェア) と進みも遅いので、動くまで最長 20 秒待つ
+    const moved = await page.waitForFunction((x) => window.__fight.game.fighters[0].x - x > 30, x0, { timeout: 20000 }).then(() => true).catch(() => false);
     await page.evaluate(() => { window.__fight.pad.right = 0; });
-    ok(await page.evaluate((x) => window.__fight.game.fighters[0].x - x, x0) > 30, '右ボタンで前へ進む');
+    ok(moved, '右ボタンで前へ進む');
     const bb = await (await page.$('[data-k="hado"]')).boundingBox();
+    await page.waitForFunction(() => { const f = window.__fight.game.fighters[0]; return !f.air && (f.st === 'idle' || f.st === 'walk'); }, null, { timeout: 30000 }).catch(() => {});
     await page.touchscreen.tap(bb.x + bb.width / 2, bb.y + bb.height / 2);
-    await page.waitForTimeout(150);
-    ok(await page.evaluate(() => window.__fight.game.fighters[0].move === 'hado' || !!window.__fight.game.fighters[0].fireball), '波動ボタンで波動拳が出る');
+    const fired = await page.waitForFunction(() => window.__fight.game.fighters[0].move === 'hado' || !!window.__fight.game.fighters[0].fireball, null, { timeout: 20000 }).then(() => true).catch(() => false);
+    ok(fired, '波動ボタンで波動拳が出る');
     await frames(page, 4); await shot(page, 't3_fight');
     await page.close();
   }
