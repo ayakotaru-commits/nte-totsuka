@@ -57,7 +57,7 @@ def _bld_cells(rings, x0, z0, nx, nz, pad=0.0):
     return out
 
 
-def run(box, dsm, ortho, dem, rings, roads, in_zone):
+def run(box, dsm, ortho, dem, rings, roads, in_zone, ref=0.0):
     """box = (x0, z0, x1, z1) 範囲の外接矩形、rings = 建物の輪郭 (作り込みと箱の両方)、in_zone(x, z) = 作り込みの範囲の中か。
     戻り値 (cover = {x0, z0, step, nx, nz, s}, trees = [[x, y, z, 大きさ]], 統計)"""
     x0, z0, x1, z1 = box
@@ -72,6 +72,7 @@ def run(box, dsm, ortho, dem, rings, roads, in_zone):
             if not in_zone(x, z):
                 continue
             g, d = dem(x, z), dsm.get(x, z)
+            d = None if d is None else d - ref   # 点群は標高、dem はローカルの高さ
             col = ortho.get(x, z)
             cells[(i, j)] = (g, d, col)
             if g is not None and d is not None and (i, j) not in bld:

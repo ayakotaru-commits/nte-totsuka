@@ -1228,30 +1228,56 @@ def main(routes_only=None):
             out_roads.append([round(w, 1)] + cur)
     print(f"道路: {len(out_roads)}")
 
-    # 作り込みの範囲の橋 (道路中心線の vt_lvorder = 1。川・線路をまたぐ道。以前は除いていたので道が途切れ、川の溝 (#121) を歩けなかった)。
-    # 両端の地面の高さの間を 2 m おきの点でつないだ路面 [幅, [x, z, y], ...]。railext.js が桁・高欄を作り、歩ける当たり判定も入れる
+    # 作り込みの範囲の橋 (川・線路をまたぐ道。以前は川の溝 (#121) を歩けなかった)。2 通りで見つける:
+    #  1. 道路中心線の vt_lvorder = 1 (橋・高架) の線 (道路を out_roads から除いてある)
+    #  2. vt_lvorder = 0 のまま川の上を渡る道 (大船観音の道筋の柏尾川の橋はこちら): 2 m おきに測った地面の高さが、前後の岸の高さを結んだ線より 2.5 m 以上低い区間
+    # 路面 = 岸と岸の間を結んだ高さ [幅, [x, z, y], ...] (2 m おき)。railext.js が桁・高欄を作り、歩ける当たり判定も入れる
     detail_bridges = []
     zones_b = detail_zones(cfg.get("landmarks", []))
+
+    def bridge_of(pts, w, g0, g1, i0, i1):
+        """pts の i0〜i1 番目の点 (2 m おきに引き直した列) を、高さ g0 → g1 の路面にする"""
+        sub = pts[i0:i1 + 1]
+        tot = sum(math.hypot(q[0] - p_[0], q[1] - p_[1]) for p_, q in zip(sub, sub[1:])) or 1.0
+        run, out = 0.0, []
+        for k, q in enumerate(sub):
+            if k:
+                run += math.hypot(q[0] - sub[k - 1][0], q[1] - sub[k - 1][1])
+            out.append([round(q[0], 1), round(q[1], 1), round(g0 + (g1 - g0) * run / tot + 0.1, 2)])
+        return [round(w, 1)] + out
+
     for rd in roads if zones_b else []:
         pr = rd["props"]
-        if pr.get("vt_lvorder", 0) != 1 or pr.get("vt_motorway") == 1:
+        if pr.get("vt_motorway") == 1 or pr.get("vt_lvorder", 0) < 0:
             continue
         pts = rd["pts"]
         if len(pts) < 2 or not any(detail_in(zn, x, z) for x, z in pts for zn in zones_b):
             continue
         w = max(2.5, min(30.0, (pr.get("vt_width") or 0) / 100 or RANK_W.get(pr.get("vt_rnkwidth"), 4.0)))
-        g0, g1 = dem0(*pts[0]), dem0(*pts[-1])
-        tot = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:])) or 1.0
-        dense, run = [], 0.0
-        for a, b in zip(pts, pts[1:]):
-            L = math.hypot(b[0] - a[0], b[1] - a[1])
+        dense = []
+        for a_, b_ in zip(pts, pts[1:]):
+            L = math.hypot(b_[0] - a_[0], b_[1] - a_[1])
             n = max(1, math.ceil(L / 2.0))
-            for k in range(n):
-                t = k / n
-                dense.append([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, g0 + (g1 - g0) * (run + L * t) / tot])
-            run += L
-        dense.append([pts[-1][0], pts[-1][1], g1])
-        detail_bridges.append([round(w, 1)] + [[round(q[0], 1), round(q[1], 1), round(q[2] + 0.1, 2)] for q in dense])
+            dense += [[a_[0] + (b_[0] - a_[0]) * k / n, a_[1] + (b_[1] - a_[1]) * k / n] for k in range(n)]
+        dense.append(list(pts[-1]))
+        gs = [dem0(*q) for q in dense]
+        if pr.get("vt_lvorder", 0) == 1:
+            detail_bridges.append(bridge_of(dense, w, gs[0], gs[-1], 0, len(dense) - 1))
+            continue
+        # 岸 = 前後の点を結んだ線より 2.5 m 以上低い点が続く区間の、両側の点
+        i = 1
+        while i < len(dense) - 1:
+            # i から先で、「岸 (i - 1) から岸 (j) を結んだ線」より低い点が 2.5 m 以上深い所を探す
+            j = None
+            for jj in range(i + 1, min(len(dense), i + 40)):
+                line = lambda t: gs[i - 1] + (gs[jj] - gs[i - 1]) * (t - (i - 1)) / (jj - (i - 1))
+                if all(gs[t] < line(t) - 0.3 for t in range(i, jj)) and min(line(t) - gs[t] for t in range(i, jj)) > 2.5:
+                    j = jj
+            if j is not None and abs(gs[j] - gs[i - 1]) < 6:
+                detail_bridges.append(bridge_of(dense, w, gs[i - 1], gs[j], i - 1, j))
+                i = j + 1
+            else:
+                i += 1
     print(f"作り込みの橋: {len(detail_bridges)} (長さ {sum(len(b) - 2 for b in detail_bridges) * 2} m ほど)")
 
     # 駅の site の promenade (入園口へ歩く道。駅の向きの座標 [幅, [s, t], ...] → 地図の座標): 道路と同じ形の帯 (歩道の色で描く)
@@ -1277,7 +1303,7 @@ def main(routes_only=None):
             xs = [cx - r, cx + r] + [q[0] for q in route]
             zs = [cz - r, cz + r] + [q[1] for q in route]
             box = (min(xs) - w, min(zs) - w, max(xs) + w, max(zs) + w)
-            cv, tr, st = detail_ground.run(box, dsm, ortho, dem, all_rings, out_roads, lambda x, z, zone=zone: detail_in(zone, x, z))
+            cv, tr, st = detail_ground.run(box, dsm, ortho, dem, all_rings, out_roads, lambda x, z, zone=zone: detail_in(zone, x, z), REF)
             detail_cover.append(cv)
             detail_trees += tr
             wi = zone[5] / "walls_input.json"   # tools/detail_walls.py の入力 (作り込みの建物と、隠れの判定に使う箱・木)
