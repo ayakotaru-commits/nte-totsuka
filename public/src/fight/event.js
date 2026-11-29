@@ -51,7 +51,7 @@ export class Fight {
     this.state = 'idle';   // idle / ask / menu / fight / pause / end
     this.armed = true; this.dwell = 0; this.answer = null; this.disabled = false;
     this.cfg = Object.assign({ diff: 'normal', bgm: true, clears: 0, bestWins: 0 }, load());
-    this.keys = {}; this.pad = {}; this.padPtr = new Map(); this.acc = 0; this.game = null; this.brains = null; this.stage = null; this.idx = 0; this.autoPlay = false; this.autoOpen = false; this.pending = null;
+    this.keys = {}; this.pad = {}; this.tap = {}; this.padPtr = new Map(); this.acc = 0; this.game = null; this.brains = null; this.stage = null; this.idx = 0; this.autoPlay = false; this.autoOpen = false; this.pending = null;
     this.ui = { ask: $('fg-ask'), root: $('fg-root'), cv: $('fg-canvas'), card: $('fg-card'), pad: $('fg-pad'), help: $('fg-help'), touch: $('touch-ui') };
     // 入口の場所 (本体の座標 → 地図の座標)
     const lm = ((ext && ext.landmarks) || []).find((l) => l.look === 'budokan');
@@ -85,7 +85,7 @@ export class Fight {
       this.ui.pad.addEventListener('pointerdown', (ev) => {
         const b = ev.target.closest && ev.target.closest('[data-k]'); if (!b) return;
         ev.preventDefault(); ev.stopPropagation(); try { b.setPointerCapture(ev.pointerId); } catch (e) { /* 使えない */ }
-        this.padPtr.set(ev.pointerId, b.dataset.k); this.pad[b.dataset.k] = (this.pad[b.dataset.k] || 0) + 1; b.classList.add('on');
+        this.tap[b.dataset.k] = 1; this.padPtr.set(ev.pointerId, b.dataset.k); this.pad[b.dataset.k] = (this.pad[b.dataset.k] || 0) + 1; b.classList.add('on');
       });
       for (const t of ['pointerup', 'pointercancel']) this.ui.pad.addEventListener(t, (ev) => { const b = ev.target.closest && ev.target.closest('[data-k]'); rel(ev); if (b && !this.pad[b.dataset.k]) b.classList.remove('on'); });
       this.ui.pad.addEventListener('contextmenu', (ev) => ev.preventDefault());
@@ -104,7 +104,8 @@ export class Fight {
   }
   readInput() {
     const k = this.keys, p = this.pad, o = {};
-    for (const n of ['left', 'right', 'up', 'down', 'lp', 'hp', 'lk', 'hk', 'hado', 'sho']) o[n] = !!(k[n] || p[n]);
+    for (const n of ['left', 'right', 'up', 'down', 'lp', 'hp', 'lk', 'hk', 'hado', 'sho']) o[n] = !!(k[n] || p[n] || this.tap[n]);   // tap = 押した瞬間。描画が遅く 1 コマも読まれないうちに離されても、1 コマは効かせる
+    this.tap = {};
     if (o.left && o.right) o.left = o.right = false;
     return o;
   }
