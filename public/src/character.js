@@ -462,7 +462,7 @@ export function makeCharacter(opt = {}) {
     } else if (kind === 'slash') { // 体のまわりを回る光の弧と火花 (arg = 1: 右から左へ、-1: 左から右へ)
       if (!slashFx) slashFx = createSlashFx(fx);
       root.getWorldQuaternion(_fq); _fd.set(0, 0, 0.35).applyQuaternion(_fq);
-      slashFx.play(_fp.set(_fw.x + _fd.x, _fw.y + 1.05, _fw.z + _fd.z), _fq, arg);
+      slashFx.play(_fp.set(_fw.x + _fd.x, _fw.y + 1.05, _fw.z + _fd.z), _fq, arg === 'spin' ? 1 : arg, arg === 'spin' ? 'spin' : 'slash');
     } else if (kind === 'shock') {
       shockFx.ring.position.set(_fw.x, gy + 0.03, _fw.z); shockFx.age = 0; shockFx.ring.visible = true;
     }

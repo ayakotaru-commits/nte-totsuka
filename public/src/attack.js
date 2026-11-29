@@ -54,10 +54,10 @@ export const TRAIL_STYLE = {
 
 // 演出 [時間, 種類, 引数] (手順, 局面ごと。時間をまたいだら 1 回だけ出す。character.js の runFx)
 //   dust = 足元 (L / R) に土ぼこり、ring = 体のまわりに輪の形の土ぼこり (引数 = 強さ)、
-//   puff = 体の後ろに小さな土ぼこり、cross = 胸の前に十字の閃光、shock = 地面に広がる衝撃の輪、slash = 体のまわりの光の弧と火花 (引数 1 = 右から左、-1 = 左から右。slashfx.js)
+//   puff = 体の後ろに小さな土ぼこり、cross = 胸の前に十字の閃光、shock = 地面に広がる衝撃の輪、slash = 体のまわりの光の弧と火花 (引数 1 = 右から左、-1 = 左から右、'spin' = 体のまわりを 1 周 (3 撃目)。slashfx.js)
 export const FX = {
-  '1:0': [[0.19, 'slash', 1], [0.33, 'dust', 'R']], '2:0': [[0.19, 'slash', -1], [0.33, 'dust', 'L']],
-  '3:0': [[0.5, 'ring', 1]],
+  '1:0': [[0.19, 'slash', 1], [0.33, 'shock'], [0.33, 'dust', 'R']], '2:0': [[0.19, 'slash', -1], [0.33, 'shock'], [0.33, 'dust', 'L']],
+  '3:0': [[0.2, 'slash', 'spin'], [0.45, 'shock'], [0.5, 'ring', 1.6]],
   '4:1': [[0, 'ring', 1.5]],
   '5:0': [[0.17, 'cross']],
   '5:1': [[0, 'shock'], [0, 'ring', 2], [0.1, 'puff'], [0.2, 'puff'], [0.3, 'puff'], [0.4, 'puff']],
@@ -76,12 +76,12 @@ export function useMocap() {
   MOCAP['1:0'] = { clip: 'ual_sword_attack', speed: sp, rm: 'ual_sword_attack_rm', rmTo: 1.43 }; // rmTo: rm の最後のコマは頭に戻っているので使わない
   STEPS[1] = { dur: [1.5 / sp], cancel: 0.9 / sp, move: [0, 0, 0, 0], stops: [[0, 0.52 / sp, 0.06]] };
   TRAIL['1:0'] = [0.4 / sp, 0.7 / sp];
-  FX['1:0'] = [[0.36 / sp, 'slash', 1], [0.55 / sp, 'dust', 'R']];
+  FX['1:0'] = [[0.36 / sp, 'slash', 1], [0.55 / sp, 'shock'], [0.55 / sp, 'dust', 'R']];
   // 2 撃目は 1 撃目の左右反転 (左手で振り下ろし、左足で踏み込む)
   MOCAP['2:0'] = { ...MOCAP['1:0'], mirror: true };
   STEPS[2] = { ...STEPS[1], stops: STEPS[1].stops.map((s) => s.slice()) };
   TRAIL['2:0'] = TRAIL['1:0'].slice();
-  FX['2:0'] = [[0.36 / sp, 'slash', -1], [0.55 / sp, 'dust', 'L']];
+  FX['2:0'] = [[0.36 / sp, 'slash', -1], [0.55 / sp, 'shock'], [0.55 / sp, 'dust', 'L']];
 }
 
 const sm = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
