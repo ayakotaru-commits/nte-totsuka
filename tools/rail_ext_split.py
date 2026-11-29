@@ -144,7 +144,7 @@ def split(E):
 
     # ---------- 市街地の升目 (railext.js の urban と同じ: 建物の外接矩形 ± 12 m) ----------
     urban = set()
-    for b in E["buildings"]:
+    for b in E["buildings"] + [[d["outer"]] for d in E.get("detail_buildings", []) if "part" not in d]:
         xs, zs = [q[0] for q in b[0]], [q[1] for q in b[0]]
         for i in range(math.floor((min(xs) - 12) / UCELL), math.floor((max(xs) + 12) / UCELL) + 1):
             for j in range(math.floor((min(zs) - 12) / UCELL), math.floor((max(zs) + 12) / UCELL) + 1):
@@ -161,6 +161,15 @@ def split(E):
         xs, zs = [q[0] for q in bd[0]], [q[1] for q in bd[0]]
         cx, cz = (min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2
         chunk(ck(cx, cz))["buildings"].append(bd + [pos_hash(cx, cz) % 2147483646 + 1])
+
+    # ---------- 作り込みの建物 (city.json の建物と同じ形。上の段 (part) は元の建物と同じ区間に入れる) ----------
+    owner = {}
+    for d in E.get("detail_buildings", []):
+        if "part" not in d:
+            xs, zs = [q[0] for q in d["outer"]], [q[1] for q in d["outer"]]
+            owner[d["id"]] = ck((min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2)
+    for d in E.get("detail_buildings", []):
+        chunk(owner[d.get("part") or d["id"]]).setdefault("detail_buildings", []).append(d)
 
     # ---------- 道路: 線分の中点の区間ごとに切る ----------
     for rd in E["roads"]:

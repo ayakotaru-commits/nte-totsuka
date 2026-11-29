@@ -12,6 +12,7 @@ import { buildStation } from './station.js';
 import { buildStationSite, siteCut, siteBlocked } from './stationsite.js';
 import { buildLandmarks } from './landmark.js';
 import { canvasTexture } from './util.js';
+import { buildBuildings, makeBuildingMats } from '../city.js';
 import { budokanRoof } from './budokanroof.js';
 import { releaseGeometryAfterUpload } from '../lowmem.js';
 
@@ -149,6 +150,12 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
     pier: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
   };
   const shared = new Set(Object.values(GEO));
+  // 作り込みの建物 (detail_buildings。地図の中と同じ形・同じ材質) の材質。最初に使うときに作り、夜に光る窓の材質は opts.windowSink (time.js の配列) へ入れる
+  let DMAT = null;
+  const detailMats = () => {
+    if (!DMAT) { DMAT = makeBuildingMats(); if (opts.windowSink) opts.windowSink.push(DMAT.office, DMAT.house, DMAT.euro); }
+    return DMAT;
+  };
   const WALLS = ['#e7e1d4', '#d9d4c8', '#cfd3d6', '#e9e6df', '#c9bfae', '#d6cbb8', '#bfc5c9', '#ece8dc'];
   const ROOFS = ['#8d8f91', '#7f8486', '#9a9892', '#6f7477', '#a39e93'];
 
@@ -181,7 +188,7 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
   function buildChunk(a, b, D) {
     const g = new THREE.Group();
     g.name = 'ext_chunk_' + keyOf(a, b);
-    const c = { a, b, key: keyOf(a, b), group: g, map: { rows: [], roads: D.roads, buildings: D.buildings.map((q) => q[0]) } };
+    const c = { a, b, key: keyOf(a, b), group: g, map: { rows: [], roads: D.roads, buildings: [...D.buildings.map((q) => q[0]), ...(D.detail_buildings || []).filter((q) => !q.part).map((q) => q.outer)] } };
     building = c;
     const mesh = (geo, mat, name, cast = false, recv = true) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.castShadow = cast; m.receiveShadow = recv; g.add(m); return m; };
 
@@ -268,6 +275,12 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
         geo.setIndex(idx);
         mesh(geo, MAT.far, 'ext_terrain_far');
       }
+    }
+
+    // 作り込みの建物 (ランドマークの周りと道筋の両側。点群の屋根の形・航空写真の屋根の色。city.js の buildBuildings をそのまま使う)
+    if (D.detail_buildings && D.detail_buildings.length) {
+      const bg = buildBuildings(D.detail_buildings, {}, []), dm = detailMats();
+      for (const k of ['office', 'house', 'roof', 'pitched', 'euro']) mesh(bg[k], dm[k], 'ext_detail_' + k, true);
     }
 
     // 建物: 輪郭を高さまで立ち上げた箱。壁に窓の模様 (3 m 四方に 1 つ)、平らな屋根

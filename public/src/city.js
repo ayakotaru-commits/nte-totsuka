@@ -679,7 +679,22 @@ function pickRoofMat(tile, r) {
   return r < 0.6 ? M.slate : r < 0.8 ? M.kawara : M.metal;     // 茶系
 }
 
-function buildBuildings(buildings, looks = {}, platforms = []) {
+// 建物の材質 (壁の窓の模様・屋根)。地図の中 (buildCity) と、地図の外の作り込みの建物 (detail/railext.js) で同じものを作る
+export const makeWallMat = (tex) => new THREE.MeshStandardMaterial({
+  map: tex.map, emissiveMap: tex.emissiveMap, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0,
+  vertexColors: true, roughness: 0.82, metalness: 0.05,
+});
+export function makeBuildingMats() {
+  return {
+    office: makeWallMat(facadeTextures('office')),
+    house: makeWallMat(facadeTextures('house')),
+    roof: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
+    euro: makeWallMat(facadeTextures('euro')),
+    pitched: new THREE.MeshStandardMaterial({ vertexColors: true, map: roofTileTexture(), roughness: 0.75, side: THREE.DoubleSide }),
+  };
+}
+
+export function buildBuildings(buildings, looks = {}, platforms = []) {
   const office = new GB({ mat: true }), house = new GB({ mat: true }), roof = new GB(), pitched = new GB({ mat: true }), euro = new GB({ mat: true });
   const lookGB = {}; // ランドマークの外壁 (外観ごとに 1 つ)
   for (const b of buildings) {
@@ -1201,18 +1216,10 @@ export function buildCity(city, world, props = null) {
   const group = new THREE.Group();
   group.name = 'totsuka_city';
 
-  const officeTex = facadeTextures('office'), houseTex = facadeTextures('house');
-  const wallMat = (tex) => new THREE.MeshStandardMaterial({
-    map: tex.map, emissiveMap: tex.emissiveMap, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0,
-    vertexColors: true, roughness: 0.82, metalness: 0.05,
-  });
   const waterM = makeWaterMaterial(city);   // 川・池の水面 (岸の浅さ・波・泡。detail/water.js)
+  const wallMat = makeWallMat;
   const mats = {
-    office: wallMat(officeTex),
-    house: wallMat(houseTex),
-    roof: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
-    euro: wallMat(facadeTextures('euro')),
-    pitched: new THREE.MeshStandardMaterial({ vertexColors: true, map: roofTileTexture(), roughness: 0.75, side: THREE.DoubleSide }),
+    ...makeBuildingMats(),
     ground: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
     water: waterM.mat,
   };
