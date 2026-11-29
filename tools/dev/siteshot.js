@@ -12,6 +12,16 @@ const THREE_DIR = path.join(__dirname, '.cache', 'package');
 const VRM_DIR = path.join(__dirname, '.cache', 'vrm', 'package');
 const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.vrm': 'model/gltf-binary', '.glb': 'model/gltf-binary', '.webp': 'image/webp' };
 
+const VIEWS_BRIDGE = [   // 橋上駅舎 (大船)
+  { name: 'b1_aerial', at: [200, -30], y: 'G', look: [-0.3, -1], pitch: 0.6, dist: 120 },
+  { name: 'b2_west_stairs', at: [228, -50], y: 'G', look: [-1, 0], pitch: 0.2, dist: 18 },
+  { name: 'b3_passage', at: [198, -30], y: 'F', look: [0, -1], pitch: 0.06, dist: 9 },
+  { name: 'b4_hall', at: [185, 0], y: 'F', look: [-1, 0.1], pitch: 0.08, dist: 10 },
+  { name: 'b5_gates', at: [172, 8.5], y: 'F', look: [-1, 0], pitch: 0.05, dist: 6 },
+  { name: 'b6_platform_stairs', at: [128, 14.8], y: 'P', look: [1, 0], pitch: 0.2, dist: 12 },
+  { name: 'b7_exterior', at: [215, 20], y: 'G', look: [-1, -0.2], pitch: 0.12, dist: 20 },
+  { name: 'b8_platform_far', at: [60, 0], y: 'P', look: [1, 0], pitch: 0.1, dist: 14 },
+];
 const VIEWS = [
   { name: 'p1_walk_aerial', at: [-200, -60], y: 'G', look: [-0.5, -1], pitch: 0.6, dist: 130 },
   { name: 'p2_walk_far', at: [-300, -230], y: 'G', look: [0.2, -1], pitch: 0.55, dist: 150 },
@@ -52,7 +62,9 @@ const VIEWS = [
     f = { cx: mid[mid.length >> 1][0], cz: mid[mid.length >> 1][1], sx: dx / L, sz: dz / L, gy: -11.48, py: pf.y[pf.y.length >> 1] };
     f.nx = f.sz; f.nz = -f.sx;
   }
-  const floor = st.site ? st.site.floor : 4.5;
+  const bridge = st.site && st.site.kind === 'bridge';
+  const floor = bridge ? f.py + st.site.deck - f.gw : st.site ? st.site.floor : 4.5;
+  if (bridge) f.gy = f.gw;   // 橋上駅舎: 地面 = 西口の階段の下。F は py + deck
   const XZ = (s, t) => [f.cx + f.sx * s + f.nx * t, f.cz + f.sz * s + f.nz * t];
 
   const server = http.createServer((req, res) => {
@@ -82,7 +94,7 @@ const VIEWS = [
   await page.evaluate(() => { window.__trains.hold = Date.now() / 1000; });
   const frames = (n) => page.evaluate((n) => new Promise((r) => { let k = 0; const fn = () => (++k >= n ? r() : requestAnimationFrame(fn)); requestAnimationFrame(fn); }), n);
   const extIdle = async () => { for (let k = 0; k < 200; k++) { await frames(2); if (await page.evaluate(() => !window.__railext || window.__railext.stats.idle)) return; } console.log('区間の読み込みが終わらない'); };
-  for (const v of VIEWS) {
+  for (const v of (bridge ? VIEWS_BRIDGE : VIEWS)) {
     if (only && !only.split(',').includes(v.name)) continue;
     const [x, z] = XZ(...v.at), y = v.y === 'P' ? f.py : v.y === 'F' ? f.gy + floor : f.gy;
     const [lx, lz] = [f.sx * v.look[0] + f.nx * v.look[1], f.sz * v.look[0] + f.nz * v.look[1]];
