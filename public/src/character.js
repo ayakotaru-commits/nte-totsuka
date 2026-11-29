@@ -15,6 +15,7 @@ import { Eyedresser } from './eyes.js';
 import { Skindresser } from './skin.js';
 import { Facedresser } from './face.js';
 import { BODIES, savedBody } from './hairstyle.js';
+import { polishVRM, Lifelike, REAL } from './realism.js'; // リアル寄りの質感と動き (?noreal で切る)
 
 // 歩き・走り・待機・空中・着地を、動きのデータ (Quaternius の Universal Animation Library、CC0) で動かす。
 // URL に ?handmade で、以前の手作りの動きに戻す。階段は手作りのまま (データに階段の動きが無いため)
@@ -964,10 +965,18 @@ export function makeCharacter(opt = {}) {
       const baseY = root.matrixWorld.elements[13];
       nodes.hips.position.y += anchorShift((n) => nodes[n].getWorldPosition(tmpV).y - baseY) / (scale * vrmRig.hs);
     }
-    // まばたき (約 4 秒おきに 0.15 秒)
-    const bt = st.t % 4;
-    vrm.expressionManager?.setValue('blink', bt < 0.15 ? Math.sin(bt / 0.15 * PI) : 0);
-    vrm.expressionManager?.setValue('happy', SMILE); // 少しだけ笑顔
+    if (REAL && vrmRig.life) { // リアル寄りの動き: まばたき・目線・呼吸・頭のゆれ・笑顔のゆらぎ (realism.js)
+      const life = vrmRig.life;
+      life.update(dt, 1 - sstep(0.4, 3, st.prevSpeed), SMILE);
+      life.applyBones(nodes);
+      vrm.expressionManager?.setValue('blink', life.blink);
+      vrm.expressionManager?.setValue('happy', life.smile);
+    } else {
+      // まばたき (約 4 秒おきに 0.15 秒)
+      const bt = st.t % 4;
+      vrm.expressionManager?.setValue('blink', bt < 0.15 ? Math.sin(bt / 0.15 * PI) : 0);
+      vrm.expressionManager?.setValue('happy', SMILE); // 少しだけ笑顔
+    }
     vrm.update(Math.min(dt, 1 / 30));
   }
 
@@ -1054,6 +1063,8 @@ export function makeCharacter(opt = {}) {
       }
       const old = vrmRig;
       vrmRig = { vrm, scale, hs: 1, nodes, minY, soles, fingers, flip: vrm.meta?.metaVersion === '0', hx0: nodes.hips.position.x, hz0: nodes.hips.position.z }; // 腰の高さは、以後 applyVRM が毎フレーム決める
+      polishVRM(vrm); // 肌・髪の質感を柔らかく (着せ替え・色替えの前に。肌の色替えは影の色の比も保つ)
+      vrmRig.life = new Lifelike(vrm, vrmRig.flip);
       body.visible = false;
       if (old) { root.remove(old.vrm.scene); VRMUtils.deepDispose?.(old.vrm.scene); } // 体の切り替え: 前の体を手放す (髪・服・目・肌は下で作り直す)
       root.add(vrm.scene);
