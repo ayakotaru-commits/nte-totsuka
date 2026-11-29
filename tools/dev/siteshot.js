@@ -23,9 +23,9 @@ const VIEWS_BRIDGE = [   // 橋上駅舎 (大船)
   { name: 'b8_platform_far', at: [60, 0], y: 'P', look: [1, 0], pitch: 0.1, dist: 14 },
 ];
 const VIEWS_UG = [   // 地下駅の出口 (九段下)。木は t 24 より外にあるので、出入口の中から見る
-  { name: 'u1_entrance', at: [4.1, 22], y: 'G', look: [0, -1], pitch: 0.35, dist: 7 },
-  { name: 'u2_entrance_high', at: [4.1, 20], y: 'G', look: [0, -1], pitch: 1.0, dist: 9 },
-  { name: 'u3_inside', at: [4.1, 17.5], y: 'G', look: [0, -1], pitch: 0.3, dist: 5 },
+  { name: 'u1_entrance', at: [4.1, 24], y: 'G', look: [0, -1], pitch: 0.3, dist: 7 },
+  { name: 'u2_entrance_high', at: [4.1, 22], y: 'G', look: [0, -1], pitch: 0.9, dist: 11 },
+  { name: 'u3_side', at: [12, 14], y: 'G', look: [-1, 0], pitch: 0.2, dist: 7 },
 ];
 const VIEWS = [
   { name: 'p1_walk_aerial', at: [-200, -60], y: 'G', look: [-0.5, -1], pitch: 0.6, dist: 130 },
