@@ -161,4 +161,4 @@ description: 線路を地図の外へ延ばして、電車で行ける駅を足�
 長い計画・段階ごとの記録は、スキルを読み込むたびの重さを減らすため `docs/history/plans/` に置く。新しい計画・ランドマークも、ここにファイルを作って書く (この SKILL.md には足さない)。
 - `docs/history/plans/maihama.md` — 舞浜までの計画 (段階 1〜4・駅舎と北口)
 - `docs/history/plans/shimokitazawa.md` — 下北沢 SHELTER までの計画 (S1〜S3)
-- `docs/history/plans/ofuna-kannon.md` — 大船観音 (landmark-extension の試運転。工程 0〜4)
+- `docs/history/plans/ofuna-kannon-trial.md` — 大船観音 (landmark-extension の試運転。工程 0〜4)・`ofuna-kannon.md` (作り直し)
