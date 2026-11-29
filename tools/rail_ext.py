@@ -1290,6 +1290,12 @@ def main(routes_only=None, region=None):
                     n_wc += 1 if "part" not in d else 0
             print(f"  壁の色 (Mapillary): {n_wc} 棟")
         print(f"  作り込みの建物: {st['in']} 棟 → 形を直した {st['shaped']}・勾配屋根の部分 {st['pitched']}・箱のまま {st['flat']}・屋根の色 {st['rc']}・追加の段 {st['parts']}")
+    for lm in cfg.get("landmarks", []):   # ランドマークの設定 drop_detail: 作り込みの建物のうち中心が (lat, lon) から r m 以内のもの (と、その上の段 part) を外す (id は振り直さない)
+        for dd in lm.get("drop_detail", []):
+            qx, qz = to_local(dd["lat"], dd["lon"])
+            gone = {d["id"] for d in detail_buildings if "part" not in d and math.hypot(sum(q[0] for q in d["outer"]) / len(d["outer"]) - qx, sum(q[1] for q in d["outer"]) / len(d["outer"]) - qz) <= dd["r"]}
+            detail_buildings = [d for d in detail_buildings if d["id"] not in gone and d.get("part") not in gone]
+            print(f"  作り込みの建物を外した ({dd['name']}): {sorted(gone)}")
     print(f"建物: {len(buildings)} (作り込み {len(detail_buildings)})")
 
     # ---------- 道路 (国土地理院の道路中心線。高架は除く。線路の近くで、地図の外だけ) ----------
