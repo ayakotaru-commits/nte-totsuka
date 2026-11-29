@@ -77,6 +77,9 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
   const near = (a, b, e = 0.3) => Math.abs(a - b) < e;
   const [hs0, hs1, ht0, ht1] = site.hall, [psTop, ptc] = site.pstair, [esc, ew, etTop] = site.estair, [gs, gt0, gt1] = site.gate, [kt0, kt1] = site.kiosk;
   const gm = (gt0 + gt1) / 2;
+  // 出口の階段の下の端 (広間の中に食い込むことがある。長い階段)。site.estair・cdepth から stairPlan と同じ式で
+  const nSt = Math.max(8, Math.round(site.cdepth / 0.17)), half = nSt >> 1, tb = etTop - ((half - 1) * 0.3 + 1.7 + (nSt - half - 1) * 0.3 + 0.3);
+  const tIn = Math.max(tb + 1, ht1 - 1);   // 階段の下の端の少し上 (広間の南の壁の手前でなく、階段の中)
   // ホームの上面の高さ (ホームは坂。s での補間)
   const stObj = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'data', 'rail_ext', 'index.json'))).stations.find((q) => q.name === stationName), pfd = stObj.platforms[0];
   const pts = pfd.left.map((l, k) => [((l[0] + pfd.right[k][0]) / 2 - f.cx) * f.sx + ((l[1] + pfd.right[k][1]) / 2 - f.cz) * f.sz, pfd.y[k]]).sort((a, b) => a[0] - b[0]);
@@ -85,21 +88,21 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
   await frames(2); await extIdle();
   // 1. ホーム → 階段 → 広間 → 改札機の間 → 出口の階段 → 地上
   const up = await page.evaluate((a) => window.__walk(a, { maxT: 30 }), [
-    [-40, ptc], [-30, ptc], [-20, ptc], [psTop + 1, ptc], [-9, gm], [gs - 1, gm], [gs + 1, gm], [esc, -1], [esc, 2], [esc, 6], [esc, 10], [esc, etTop - 1], [esc, etTop + 1.5], [esc, kt1 + 1]]);
+    [-40, ptc], [-30, ptc], [-20, ptc], [psTop + 1, ptc], [-9, gm], [gs - 1, gm], [gs + 1, gm], [esc - 6, -8.5], [esc, tb - 1.5], [esc, tb + 0.5], [esc, tb + 5], [esc, tb + 12], [esc, etTop - 1], [esc, etTop + 1.5], [esc, kt1 + 1]]);
   console.log(JSON.stringify(up));
   const u = up.out || [];
   check('ホームから階段を上って改札階に着く', u[4] && u[4].ok && near(u[4].y, F), u[4]);
   check('改札機の間を通る', u[6] && u[6].ok && near(u[6].y, F), u[6]);
-  check('出口の階段の下に着く', u[8] && u[8].ok, u[8]);
-  check('出口の階段を上って地上の出入口に着く', u[12] && u[12].ok && Math.abs(u[12].y - G) < 0.7, u[12]);
-  check('出入口の外 (南) の地上に出られる', u[13] && u[13].ok && Math.abs(u[13].y - G) < 1.0, u[13]);
+  check('出口の階段の下に着く', u[9] && u[9].ok, u[9]);
+  check('出口の階段を上って地上の出入口に着く', u[13] && u[13].ok && Math.abs(u[13].y - G) < 0.7, u[13]);
+  check('出入口の外 (南) の地上に出られる', u[14] && u[14].ok && Math.abs(u[14].y - G) < 1.0, u[14]);
   check('NaN なし (出口へ)', !up.nan);
   // 2. 戻り: 地上 → 階段を下りる → 改札階 → ホームの階段を下りてホーム
   const dn = await page.evaluate((a) => window.__walk(a, { maxT: 30 }), [
-    [esc, etTop - 2], [esc, 8], [esc, 2], [esc, -1], [gs + 1, gm], [gs - 1, gm], [psTop + 1, ptc], [-20, ptc], [-30, ptc], [-40, ptc]]);
+    [esc, etTop - 2], [esc, tb + 12], [esc, tb + 5], [esc, tb + 0.5], [esc, tb - 1.5], [esc - 6, -8.5], [gs + 1, gm], [gs - 1, gm], [psTop + 1, ptc], [-20, ptc], [-30, ptc], [-40, ptc]]);
   const d = dn.out || [];
-  check('地上から階段を下りて改札階に着く', d[3] && d[3].ok && near(d[3].y, F), d[3]);
-  check('広間から階段を下りてホームに着く', d[9] && d[9].ok && near(d[9].y, platY(-40), 0.5), d[9]);
+  check('地上から階段を下りて改札階に着く', d[4] && d[4].ok && near(d[4].y, F), d[4]);
+  check('広間から階段を下りてホームに着く', d[11] && d[11].ok && near(d[11].y, platY(-40), 0.5), d[11]);
   check('ホームにいる (ride の onPlatform)', await page.evaluate(() => !!window.__ride.onPlatform()));
   check('NaN なし (戻り)', !dn.nan);
   // 3. 止まる所 (歩きで)
@@ -109,7 +112,7 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
     check(name, r.out[0] && !r.out[0].ok && test(r.out[0]), r.out[0]);
   };
   await stop('広間の北の壁で止まる', [0, -6, F], [0, -12], (o) => near(o.y, F) && o.at[1] > ht0 - 0.4);
-  await stop('広間の東の端の壁で止まる', [hs1 - 3, -4, F], [hs1 + 8, -4], (o) => near(o.y, F) && o.at[0] < hs1 + 0.4);
+  await stop('広間の東の端の壁で止まる', [hs1 - 3, -9, F], [hs1 + 8, -9], (o) => near(o.y, F) && o.at[0] < hs1 + 0.4);
   await stop('改札の柵で止まる', [gs - 3, -0.2, F], [gs + 5, -0.2], (o) => near(o.y, F) && o.at[0] < gs + 0.4);
   await stop('広間の南の壁 (階段の口の脇) で止まる', [esc + 4, -2, F], [esc + 4, 6], (o) => near(o.y, F) && o.at[1] < ht1 + 0.4);
   await stop('出口の階段の壁で止まる', [esc, 8, G - 4.5], [esc + 4, 8], (o) => o.at[0] < esc + ew / 2 + 0.4);
