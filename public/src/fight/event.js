@@ -228,7 +228,7 @@ export class Fight {
       else if (e.type === 'land') S.play('land');
       else if (e.type === 'clash') S.play('clash');
       else if (e.type === 'ko' || e.type === 'timeup') { this.stage.ui.timeup = e.type === 'timeup'; S.play('ko'); }
-      else if (e.type === 'roundEnd') { if (g.matchWinner >= 0) this.finish(); else { g.nextRound(); this.stage.ui.combo = null; this.handle(g.events); } }
+      else if (e.type === 'roundEnd') { if (g.matchWinner >= 0) this.finish(); else { g.events.length = 0; g.nextRound(); this.stage.ui.combo = null; this.handle(g.events); return; } }   // events を空にしてから次のラウンドへ (空にしないと同じ roundEnd をまた処理して、無限に呼び合う)
     }
   }
   finish() {
