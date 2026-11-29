@@ -32,7 +32,7 @@ description: ランドマーク名を言われたら、最寄り駅を自分で�
   - PLATEAU: `curl -s https://www.geospatial.jp/ckan/api/3/action/package_list` の `plateau-<市区町村コード>-...` (全文検索は当てにしない)。zip の URL は `package_show?id=<名前>`。`rail_ext.py` の `PLATEAU_SRC` に無ければ足す。**無い市は国土地理院の輪郭と推定の高さ (`gsi_buildings`)** にする (やめない)。
   - 国土地理院タイル (道路 `RdCL`・建物 `BldA`): z16 を 1 枚取り `tools/mvt.py` で読む。道路の名前は無い。
   - 点群: 神奈川県だけ。県外は屋根を推定 (やめない)。
-  - **川・谷**: 駅からランドマークまでの道が川 (`RvrCL`・`WA`・`WL`) を横切るか。標高タイルの水面は海面の高さ (`dem0`) なので、岸との差が数 m 以上なら深い溝になる (柏尾川 約 10 m、issue #121)。横切るなら直し方 (水面を岸 -2〜3 m に / 橋) を工程 1 の前に決める。
+  - **川・谷**: 駅からランドマークまでの道が川 (`RvrCL`・`WA`・`WL`) を横切るか。標高タイルの水面は海面の高さ (`dem0`) なので、岸との差が数 m 以上なら深い溝になる (柏尾川 約 10 m、#121)。横切るなら直し方 (水面を岸 -2〜3 m に / 橋) を工程 1 の前に決める。
 - **資料** (写真は形・色・窓割りを読むだけ。保存せず、ゲームに貼らず、git に入れない):
   1. 公式サイト・検索: 高さ、階数、開業年、外壁の色・素材。
   2. Wikimedia Commons: `docs/env-notes.md` の取り方 (1 枚ごとに 25 秒空ける)。**429 が続いて 2〜3 枚しか取れなければ、待たずに 3・4 へ切り替え**、正面・横・背面がそろうまで集める。
@@ -52,7 +52,7 @@ description: ランドマーク名を言われたら、最寄り駅を自分で�
 
 ## 工程 1: 電車
 `rail-extension` の「駅を足す手順」(新しい線・地下鉄はそれぞれの節) のとおり: 設定 `data/rail_ext_config.json` → `python tools/rail_ext.py` → `--plot` → `ridecheck.js --station <駅> --line <線>` (線ごと。2 つ同時に動かさない) → `rideshot.js`。確かめるのは新しい駅と代表の駅だけ。
-ホームは駅の中心の断面 (軌道の間の m) で決める。島式で外側の隣に別の線を拾うときは `only: west`/`east` で 1 面ずつ書く (大船の例は `docs/history/plans/ofuna-kannon.md`)。
+ホームは駅の中心の断面 (軌道の間の m) で決める。島式で外側の隣に別の線を拾うときは `only: west`/`east` で 1 面ずつ書く。
 `BAND` 内なら続けて工程 2 の確認 (下の「歩いて行けるか」) もして、工程 3 のセッションを立てる。
 
 ## 工程 2: 街並み
@@ -62,7 +62,7 @@ description: ランドマーク名を言われたら、最寄り駅を自分で�
 
 ## 工程 3: 外観
 - **地図の外**: 設定 `data/rail_ext_config.json` の `landmarks` に書く (`name`・`look` (外観の名前)・`lat`/`lon`・`toward` (向く先の緯度経度)・`clear` (建物を除く半径 m)・`clear_trees`)。`rail_ext.py` の `landmark_frames` が位置・地面の高さ・向きを決めて範囲の建物・木を除き、`index.json` の `landmarks` に入れる。描くのは `public/src/detail/landmark.js` の `LOOKS` に外観を 1 つ足す (例 `ofuna_kannon`)。当たり判定は `world.addColliders`。確かめるのは `tools/dev/landmarkshot.js`。
-- **地図の印とワープ先 (設定に `landmarks` を書けば自動)**: `public/src/ride.js` の `landmarkSpots` が、`index.json` の `landmarks` からワープ先 (像の前 16 m の石畳。像の方を向く) を作り、`stationSpots()` を通して `main.js` の印の一覧に入る (金色の「★」。ミニマップ・大きい地図)。ワープ先は**地形の区間がまだ読み込まれていなくても立てる**ように、前の石畳に歩ける当たり判定 (`landmark.js` の `col.poly`) を入れてある。新しい `look` を足すときも、前の石畳 (広場) の当たり判定を同じ形で入れる。確かめるのは `node tools/dev/landmarkwarp.js --shot <出力.png>` (印がある・ワープして像の前 16 m に立つ・落ちない・像の方を向く。`_view`・`_top`・`_map` の 3 枚が出る)。
+- **地図の印とワープ先 (設定に `landmarks` を書けば自動)**: `public/src/ride.js` の `landmarkSpots` が、`index.json` の `landmarks` からワープ先 (像の前 16 m の石畳。像の方を向く) を作り、`stationSpots()` を通して `main.js` の印の一覧に入る (金色の「★」。ミニマップ・大きい地図)。地形の区間が未読み込みでも落ちないよう、前の石畳に歩ける当たり判定 (`landmark.js` の `col.poly`) を入れてある (新しい `look` にも同じ形で)。確かめるのは `node tools/dev/landmarkwarp.js --shot <出力.png>` (印・ワープ・落ちない・向きを確かめる。画像 3 枚)。
 - **地図の中** (戸塚): 今までどおり `data/appearance.json` の `landmarks` と `tools/landmarks.py`。
 - 書き起こした形を写真と並べて見比べ、合わない所は合わないと記録して issue にする。正面にかぶる PLATEAU の建物が無いか、`clear` の外も確かめる。
 
@@ -83,7 +83,7 @@ description: ランドマーク名を言われたら、最寄り駅を自分で�
 9. マージ後に `docs/history/`・CLAUDE.md のブランチ欄を更新する。
 
 ## トークンを抑える決まり
-費用のほとんどは「文脈の大きさ × やり取りの回数」の読み直し (試運転は 4 セッションで約 2,900 万トークン・約 $5.7)。
+費用のほとんどは「文脈の大きさ × やり取りの回数」の読み直し (試運転: 約 2,900 万トークン・約 $5.7)。
 - **待ち方**: 長い実行 (`rail_ext.py`・`ridecheck.js`) は `run_in_background` で回し、**終わったら呼び戻されるのに任せる**。`sleep` を繰り返す確認や、途中の様子見をしない。待つ間は別の作業をするか、ターンを終える。
 - **作り直しの一致の確認は、最初の工程 (1) と最後の工程 (4) だけ**。工程 2・3 は前の工程の結果を信用する。確認だけの工程では `data/raw/` も取り直さない (要るデータだけ取る)。
 - **画像**: 自分が確かめるだけの画像は等倍 (`deviceScaleFactor: 1`)・小さめで撮る。並べた比較画像は持ち主に送る最終の 1 回だけ。スクリーンショットは 1 工程 10 枚まで、参照写真はまず 5 枚まで (縮小して見る)、外観の作り直しは 2 回まで (超えたら報告して止まる)。
