@@ -54,6 +54,7 @@ description: 線路を地図の外へ延ばして、電車で行ける駅を足�
    - `node tools/dev/rideshot.js <出力> --station <駅名>` (ホーム・上から・途中・車窓の 4 枚、5〜10 分)。見て、持ち主に修正前後を送る
    - 準備: `mkdir -p tools/dev/.cache && cd tools/dev/.cache && npm pack three@0.170.0 -q && tar xzf three-0.170.0.tgz` (初回だけ)
 7. README の「線路の延長」と docs/history/rail.md（CLAUDE.md には足さない）に、足した駅・確かめたこと・未確認のことを書く
+8. **直っていない課題と未確認は、GitHub の issue に 1 件 1 issue で起票する** (形・ラベル・重複の確認・Fixes #番号は `landmark-extension` スキルの工程 4)。`docs/history/rail.md` には起票した番号を併記する。
 
 ## 新しい線を足す手順 (段階 3a で作った形。京葉線の東京 → 八丁堀)
 1. 駅を調べる: Wikipedia でホームの形・深さ (地下の駅)。`python tools/rail_ext.py --find <駅名> <緯度>,<経度>` は地下の「駅部分」も出す (`駅部分 (JR・地下)`)。その中央を駅の lat/lon に
