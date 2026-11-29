@@ -91,14 +91,17 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
     let nan = false;
     for (let i = 0; i < pts.length; i++) {
       const [tx, tz] = pts[i];
-      let ok = false, k = 0;
+      let ok = false, k = 0, lastD = 1e9, dodge = 0, side = 1;
       for (; k < 40 / dt; k++) {
         const dx = tx - pl.pos.x, dz = tz - pl.pos.z, d = Math.hypot(dx, dz);
         if (d < 1.5) { ok = true; break; }
         g.cam.yaw = Math.atan2(dx, dz) + Math.PI;
-        pl.update(dt, mk(['KeyW']), g.cam);
+        // 電柱などに正面からぶつかって止まったら、人と同じようによける (1 秒に 0.3 m 進めないとき、左右を替えながら 0.7 秒横へ)
+        if (k % 30 === 0) { if (lastD - d < 0.3 && k) { side = -side; dodge = 21; } lastD = d; }
+        const keys = dodge > 0 ? ['KeyW', side > 0 ? 'KeyA' : 'KeyD'] : ['KeyW'];
+        if (dodge > 0) dodge--;
+        pl.update(dt, mk(keys), g.cam);
         if (!Number.isFinite(pl.pos.x + pl.pos.y + pl.pos.z)) { nan = true; break; }
-        if (k % 30 === 29 && window.__railext && !window.__railext.stats.idle) { /* 区間の読み込み中でも歩き続ける */ }
       }
       out.push({ i, to: pts[i], ok, at: [+pl.pos.x.toFixed(1), +pl.pos.z.toFixed(1)], y: +pl.pos.y.toFixed(2), sec: +(k * dt).toFixed(1) });
       if (nan || !ok) break;
