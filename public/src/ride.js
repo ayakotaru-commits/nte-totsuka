@@ -59,8 +59,10 @@ export class Ride {
     // 地図の外のランドマーク (index.json の landmarks。大船観音) のワープ先: 像の前の石畳 (像の前 16 m) に、像の方を向いて立つ。
     // 印は金色の「★」(main.js の印の一覧は stationSpots を使うので、ここに足せば地図に出てワープできる)
     this.landmarkSpots = ((ext && ext.landmarks) || []).map((lm) => {
-      const sn = Math.sin(lm.yaw), cs = Math.cos(lm.yaw), D = 16;
-      return { name: lm.name, label: lm.name, x: lm.x + sn * D, y: lm.gy + 0.12, z: lm.z + cs * D, face: lm.yaw + Math.PI, color: '#c0841a', glyph: '★' };
+      // warp = { t: 前へ m, s: 左へ m } (本体の座標。設定の warp)。無ければ前 16 m。向きは本体の中心の方
+      const sn = Math.sin(lm.yaw), cs = Math.cos(lm.yaw), D = lm.warp ? lm.warp.t : 16, S = lm.warp ? lm.warp.s : 0;
+      const x = lm.x + sn * D + cs * S, z = lm.z + cs * D - sn * S;
+      return { name: lm.name, label: lm.name, x, y: lm.gy + 0.12, z, face: Math.atan2(lm.x - x, lm.z - z), color: '#c0841a', glyph: '★' };
     });
     const P = new THREE.Vector3();
     for (const r of trains.R) {

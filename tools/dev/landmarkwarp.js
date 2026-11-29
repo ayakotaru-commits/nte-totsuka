@@ -60,10 +60,13 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
     await frames(30); await page.waitForTimeout(1500);
     const p = await page.evaluate(() => ({ x: window.__g.player.pos.x, y: window.__g.player.pos.y, z: window.__g.player.pos.z, f: window.__g.player.facing }));
     const d = Math.hypot(p.x - lm.x, p.z - lm.z);
-    check('ワープ後に像の前 16 m (±2 m) に立っている', Math.abs(d - 16) < 2, `像から ${d.toFixed(1)} m`);
+    const wt = lm.warp ? lm.warp.t : 16, ws = lm.warp ? lm.warp.s : 0, want = Math.hypot(wt, ws);   // 設定の warp (前 t m・左 s m)。無ければ前 16 m
+    check(`ワープ後に設定の位置 (本体から ${want.toFixed(1)} m ±2 m) に立っている`, Math.abs(d - want) < 2, `本体から ${d.toFixed(1)} m`);
+    const same = await page.evaluate((n) => window.__g.minimap.events.filter((q) => (q.name || '').startsWith(n)).length, lmName);
+    check('同じ名前の印が 1 つだけ (ワープ先が重複していない)', same === 1, `${same} 個`);
     check('高さが石畳の上 (地面 gy + 0.12 の ±0.6 m)。落ちていない', Math.abs(p.y - (lm.gy + 0.12)) < 0.6, `y ${p.y.toFixed(2)} (gy ${lm.gy})`);
     const toward = Math.atan2(lm.x - p.x, lm.z - p.z), df = Math.abs(((p.f - toward + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-    check('像の方を向いている (±0.3 rad)', df < 0.3, `差 ${df.toFixed(2)} rad`);
+    check('本体の方を向いている (±0.3 rad)', df < 0.3, `差 ${df.toFixed(2)} rad`);
     const cam = await page.evaluate(() => { const c = window.__g.camera, p = window.__g.player.pos, v = new c.position.constructor(); c.getWorldDirection(v); return { cx: c.position.x, cy: c.position.y, cz: c.position.z, dx: v.x, dz: v.z, yaw: window.__g.cam.yaw, dist: window.__g.cam.dist, pitch: window.__g.cam.pitch }; });
     const toStatue = Math.atan2(lm.x - cam.cx, lm.z - cam.cz), look = Math.atan2(cam.dx, cam.dz);
     console.log('カメラ', JSON.stringify(cam), '像の方向', toStatue.toFixed(2), 'カメラの向き', look.toFixed(2));
