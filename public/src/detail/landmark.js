@@ -4,6 +4,7 @@
 // 当たり判定は world.addColliders (多角形・円。地図の座標に直して渡す)。
 import * as THREE from 'three';
 import { canvasTexture } from './util.js';
+import { budokan } from './budokan.js';
 
 // ---------- 輪郭の積み重ねで作る曲面 (楕円の輪を重ねる。折り目は半径の波) ----------
 // rings: [{ y, hw (左右の半径), hd (前後の半径), cz (中心の前後のずれ) }]、fold: 折り目の強さ・数、color: 色 (関数 (y, 向き) → THREE.Color も可)
@@ -221,7 +222,7 @@ function kannon(world, lm) {
   return g;
 }
 
-const LOOKS = { ofuna_kannon: kannon };
+const LOOKS = { ofuna_kannon: kannon, budokan };
 
 // index.json の landmarks → 描いて world に当たり判定を入れる。戻り値は THREE.Group
 export function buildLandmarks(list, world) {

@@ -1756,6 +1756,15 @@ def landmark_frames(lms):
             m["yaw"] = round(math.atan2(tx - x, tz - z), 4)
         else:
             m["yaw"] = round(math.radians(lm.get("yaw_deg", 0)), 4)
+        ex = {}   # 本体の外の付属物 (田安門など): 本体の座標 (s = 左、t = 前。yaw は本体からの相対) と地面の高さの差 dy
+        for e in lm.get("extras", []):
+            ex_x, ex_z = to_local(e["lat"], e["lon"])
+            h2 = sorted(dem0(ex_x + dx, ex_z + dz) for dx in range(-3, 4, 3) for dz in range(-3, 4, 3))
+            ddx, ddz = ex_x - x, ex_z - z
+            ex[e["name"]] = {"s": round(math.cos(m["yaw"]) * ddx - math.sin(m["yaw"]) * ddz, 2), "t": round(math.sin(m["yaw"]) * ddx + math.cos(m["yaw"]) * ddz, 2),
+                             "dy": round(h2[len(h2) // 2] - m["gy"], 2), "yaw": round(math.radians(e.get("yaw_deg", 0)) - m["yaw"], 4)}
+        if ex:
+            m["extras"] = ex
         out.append(m)
         print(f"  ランドマーク {m['name']}: x {m['x']}, z {m['z']}, 地面 {m['gy']} m, 向き {math.degrees(m['yaw']):.0f}°")
     return out
