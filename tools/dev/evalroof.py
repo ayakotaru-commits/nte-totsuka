@@ -1,6 +1,8 @@
 """屋根の形の確かさを測る (確認用): モデルの屋根の高さ と 点群の高さ の誤差を、家の輪郭内 0.5 m マスで比べる。
 
 使い方: python tools/dev/evalroof.py [city.json] [ラベル]      (既定は public/data/city.json)
+        python tools/dev/evalroof.py data/raw/ext/<名前>/walls_input.json ラベル --dsm data/raw/ext/<名前>
+            = 作り込みの範囲 (地図の外。rail_ext.py が書く walls_input.json の buildings) を、その範囲の点群 (tools/detail_data.py) と比べる
 前提:   data/raw/lidar_dsm.bin (python tools/fetch_lidar.py)
 出力例: 建物 4235 / 平らな屋根 2395 勾配屋根 3138 / RMSE 1.36 m / 誤差の中央値 0.14 m / 建物ごとのRMSE 中央値 0.48 上位10% 2.34
         - 誤差の中央値: 小さいほど実物に近い (乱数の屋根のとき 1.02 m、点群で直した後 0.14 m)
@@ -51,8 +53,15 @@ def model(b, x, z):
     return best
 
 def main():
+    argv = [a for a in sys.argv[1:]]
+    dsm_dir = None
+    if "--dsm" in argv:
+        k = argv.index("--dsm"); dsm_dir = pathlib.Path(argv[k + 1]); del argv[k:k + 2]
+    sys.argv = [sys.argv[0]] + argv
     src = sys.argv[1] if len(sys.argv) > 1 else str(L.CITY)
-    city = json.load(open(src, encoding="utf-8")); dsm = L.DSM()
+    city = json.load(open(src, encoding="utf-8"))
+    city = {"buildings": city["buildings"]}
+    dsm = L.DSM(dsm_dir / "lidar_dsm.bin", dsm_dir / "lidar_dsm.json") if dsm_dir else L.DSM()
     ref = json.loads(L.TERRAIN.read_text(encoding="utf-8"))["ref"]
     parts = {}
     for b in city['buildings']:

@@ -144,7 +144,7 @@ def split(E):
 
     # ---------- 市街地の升目 (railext.js の urban と同じ: 建物の外接矩形 ± 12 m) ----------
     urban = set()
-    for b in E["buildings"]:
+    for b in E["buildings"] + [[d["outer"]] for d in E.get("detail_buildings", []) if "part" not in d]:
         xs, zs = [q[0] for q in b[0]], [q[1] for q in b[0]]
         for i in range(math.floor((min(xs) - 12) / UCELL), math.floor((max(xs) + 12) / UCELL) + 1):
             for j in range(math.floor((min(zs) - 12) / UCELL), math.floor((max(zs) + 12) / UCELL) + 1):
@@ -161,6 +161,15 @@ def split(E):
         xs, zs = [q[0] for q in bd[0]], [q[1] for q in bd[0]]
         cx, cz = (min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2
         chunk(ck(cx, cz))["buildings"].append(bd + [pos_hash(cx, cz) % 2147483646 + 1])
+
+    # ---------- 作り込みの建物 (city.json の建物と同じ形。上の段 (part) は元の建物と同じ区間に入れる) ----------
+    owner = {}
+    for d in E.get("detail_buildings", []):
+        if "part" not in d:
+            xs, zs = [q[0] for q in d["outer"]], [q[1] for q in d["outer"]]
+            owner[d["id"]] = ck((min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2)
+    for d in E.get("detail_buildings", []):
+        chunk(owner[d.get("part") or d["id"]]).setdefault("detail_buildings", []).append(d)
 
     # ---------- 道路: 線分の中点の区間ごとに切る ----------
     for rd in E["roads"]:
@@ -197,6 +206,44 @@ def split(E):
         chunk(ck(p[0], p[2]))["portals"].append(p)
     for p in E.get("piers", ()):   # 高架の橋脚 (新しい線。段階 3b)。ある区間だけ
         chunk(ck(p[0], p[2])).setdefault("piers", []).append(p)
+    # 作り込みの橋: 点の列の最初の点の区間へ (橋は 1 つの区間におさまるとは限らないが、短い。読み込み前の区間側は railext.js の通り高さ未登録のまま)
+    for br in E.get("detail_bridges", ()):
+        chunk(ck(br[1][0], br[1][1])).setdefault("detail_bridges", []).append(br)
+    # 作り込みの地面の種類 (2 m 升目): 区間 + まわり 2 升の窓に切る
+    for cv in E.get("detail_cover", ()):
+        st = cv["step"]
+        for a in range(ck(cv["x0"], 0)[0], ck(cv["x0"] + cv["nx"] * st, 0)[0] + 1):
+            for b in range(ck(0, cv["z0"])[1], ck(0, cv["z0"] + cv["nz"] * st)[1] + 1):
+                i0, i1 = max(0, math.floor((a * CH - cv["x0"]) / st) - 2), min(cv["nx"], math.ceil(((a + 1) * CH - cv["x0"]) / st) + 2)
+                j0, j1 = max(0, math.floor((b * CH - cv["z0"]) / st) - 2), min(cv["nz"], math.ceil(((b + 1) * CH - cv["z0"]) / st) + 2)
+                if i0 >= i1 or j0 >= j1:
+                    continue
+                rows = [cv["s"][j * cv["nx"] + i0:j * cv["nx"] + i1] for j in range(j0, j1)]
+                if any(c != "0" for r in rows for c in r):
+                    chunk((a, b))["detail_cover"] = {"x0": round(cv["x0"] + i0 * st, 2), "z0": round(cv["z0"] + j0 * st, 2), "step": st, "nx": i1 - i0, "nz": j1 - j0, "s": "".join(rows)}
+    # 作り込みの道沿いの小物 (電柱・電線・街灯・路面標示・ガードパイプ・自販機・カーブミラー + 当たり判定)。位置 (電線は始点・ガードパイプは最初の支柱) の区間へ
+    dp = E.get("detail_props")
+    if dp:
+        def prop(k, key, x, z):
+            return chunk(ck(x, z)).setdefault("detail_props", {}).setdefault(key, [])
+        for q in dp["poles"]:
+            prop(0, "poles", q["x"], q["z"]).append(q)
+        for q in dp["wires"]:
+            prop(0, "wires", q[0], q[2]).append(q)
+        for k in ("paint", "tomare"):
+            for q in dp[k]:
+                prop(0, k, q[0], q[1]).append(q)
+        for g in dp["guardRails"]:
+            prop(0, "guardRails", g[0][0], g[0][1]).append(g)
+        for k in ("vending", "mirrors"):
+            for q in dp[k]:
+                prop(0, k, q["x"], q["z"]).append(q)
+        for q in dp["cols"]["circle"] + dp["cols"]["box"]:
+            c = chunk(ck(q[0], q[1])).setdefault("detail_props", {}).setdefault("cols", {})
+            c.setdefault("circle" if len(q) == 5 else "box", []).append(q)
+        for q in dp["cols"]["line"]:
+            c = chunk(ck(q[2], q[3])).setdefault("detail_props", {}).setdefault("cols", {})
+            c.setdefault("line", []).append(q)
     return chunks
 
 
