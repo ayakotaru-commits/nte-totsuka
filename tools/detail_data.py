@@ -125,6 +125,65 @@ def make_ortho(bbox, out, T, nx, nz, gx0, gz0):
     print(f"航空写真 {nx}x{nz}")
 
 
+def in_kanagawa(bbox):
+    """範囲の中心が神奈川県の点群の配布範囲か (県の北端は約 35.67°N。東京は外)。外なら点群は無く、航空写真は国土地理院のタイルから読む"""
+    s, w, n, e = bbox
+    return (s + n) / 2 < 35.67 and 139.0 < (w + e) / 2 < 139.8 and not (35.60 < (s + n) / 2 and (w + e) / 2 > 139.65)
+
+
+GSI_PHOTO = "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg"
+PHOTO_Z = 18
+
+
+def make_empty_dsm(out, nx, nz, gx0, gz0, why):
+    """点群が無い所 (神奈川県の外): データ無しだけの格子を置く (屋根は箱のまま、木は航空写真の色から推定する)"""
+    (out / "lidar_dsm.bin").write_bytes(array.array("h", [NODATA]) * (nx * nz))
+    (out / "lidar_dsm.json").write_text(json.dumps({"source": why, "res": FL.RES, "minX": gx0, "minZ": gz0, "nx": nx, "nz": nz, "unit": "cm", "nodata": NODATA}, ensure_ascii=False), encoding="utf-8")
+    print(f"点群なし ({why}): 空の DSM {nx}x{nz}")
+
+
+def make_ortho_gsi(out, nx, nz, gx0, gz0):
+    """国土地理院 seamlessphoto (z18) のタイルから、DSM と同じ格子 (FL.RES m) の色の格子を作る。写真は貼らず、色を数値で読むだけ"""
+    import math
+    import urllib.request
+    import numpy as np
+    from rail_ext import to_ll
+    cache = pathlib.Path(__file__).resolve().parent.parent / "data" / "raw" / "gsi_photo"
+    cache.mkdir(parents=True, exist_ok=True)
+    RES = FL.RES
+    xs = gx0 + (np.arange(nx) + 0.5) * RES
+    zs = gz0 + (np.arange(nz) + 0.5) * RES
+    X, Z = np.meshgrid(xs, zs)
+    lat = ORIGIN_LAT - Z / _M_LAT
+    lon = ORIGIN_LON + X / _M_LON
+    n = 2 ** PHOTO_Z
+    px = (lon + 180.0) / 360.0 * n * 256
+    py = (1 - np.log(np.tan(np.radians(lat)) + 1 / np.cos(np.radians(lat))) / math.pi) / 2 * n * 256
+    canvas = np.zeros((nz, nx, 3), np.uint8)
+    for tx in range(int(px.min() // 256), int(px.max() // 256) + 1):
+        for ty in range(int(py.min() // 256), int(py.max() // 256) + 1):
+            f = cache / f"{PHOTO_Z}_{tx}_{ty}.jpg"
+            if not f.exists():
+                for k in range(4):
+                    try:
+                        req = urllib.request.Request(GSI_PHOTO.format(z=PHOTO_Z, x=tx, y=ty))
+                        f.write_bytes(urllib.request.urlopen(req, timeout=60).read())
+                        break
+                    except Exception as ex:   # noqa: BLE001
+                        if k == 3:
+                            print(f"  タイル {tx},{ty} が取れない ({ex})")
+            if not f.exists():
+                continue
+            im = np.asarray(Image.open(f).convert("RGB"))
+            m = (px >= tx * 256) & (px < tx * 256 + 256) & (py >= ty * 256) & (py < ty * 256 + 256)
+            canvas[m] = im[(py[m] - ty * 256).astype(int), (px[m] - tx * 256).astype(int)]
+    canvas[(canvas == 0).all(axis=2)] = 1   # (0,0,0) はデータ無しの印なので、真っ黒は 1 に
+    covered = (px.min(), px.max())
+    (out / "ortho_rgb.bin").write_bytes(canvas.tobytes())
+    (out / "ortho_rgb.json").write_text(json.dumps({"res": RES, "minX": gx0, "minZ": gz0, "nx": nx, "nz": nz, "unit": "RGB (0,0,0 = データ無し)", "source": "国土地理院 seamlessphoto z18 (色を数値で読むだけ)"}), encoding="utf-8")
+    print(f"航空写真 (国土地理院 z18) {nx}x{nz}")
+
+
 def landmark_args(name):
     """設定の landmarks[name] → (bbox 文字列, 置き場)。detail_bbox があればそれ、無ければ作り込みの範囲 (周り detail_r・道筋の両側 route_w) + 20 m"""
     root = pathlib.Path(__file__).resolve().parent.parent
@@ -157,10 +216,17 @@ def main():
     T, err = local_fit(bbox)
     print(f"座標変換の最大誤差 {err:.2f} m")
     nx, nz, gx0, gz0 = grid_for(bbox, a.margin)
+    kana = in_kanagawa(bbox)
     if a.only != "ortho":
-        make_dsm(bbox, out, T, nx, nz, gx0, gz0)
+        if kana:
+            make_dsm(bbox, out, T, nx, nz, gx0, gz0)
+        else:
+            make_empty_dsm(out, nx, nz, gx0, gz0, "点群なし (神奈川県の外)")
     if a.only != "dsm":
-        make_ortho(bbox, out, T, nx, nz, gx0, gz0)
+        if kana:
+            make_ortho(bbox, out, T, nx, nz, gx0, gz0)
+        else:
+            make_ortho_gsi(out, nx, nz, gx0, gz0)
 
 
 if __name__ == "__main__":

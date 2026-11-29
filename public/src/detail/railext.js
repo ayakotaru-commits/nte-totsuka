@@ -142,8 +142,8 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
     return { pf, wl, wr, fy, cy, ring, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs),
       floor: Math.min(...fy), ceil: Math.min(...cy) };
   }
-  // 地面の種類ごとの色 (terrain.js の COVER_COLOR と同じ。1 草・2 舗装・3 土・4 木の下・5 明るい舗装)
-  const COVER_COL = [null, '#8aa364', '#6e6f73', '#b39c7a', '#6d8552', '#b3b0a8'].map((c) => c && new THREE.Color(c));
+  // 地面の種類ごとの色 (terrain.js の COVER_COLOR と同じ。1 草・2 舗装・3 土・4 木の下・5 明るい舗装・6 水 (濠・池。railext だけ))
+  const COVER_COL = [null, '#8aa364', '#6e6f73', '#b39c7a', '#6d8552', '#b3b0a8', '#566f6a'].map((c) => c && new THREE.Color(c));
   const propCols = new Set();
   const GEO = {   // 区間を捨てても dispose しない
     sleeper: new THREE.BoxGeometry(2.2, 0.14, 0.22),
