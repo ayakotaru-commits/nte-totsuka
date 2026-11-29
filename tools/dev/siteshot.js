@@ -22,10 +22,12 @@ const VIEWS_BRIDGE = [   // 橋上駅舎 (大船)
   { name: 'b7_exterior', at: [215, 20], y: 'G', look: [-1, -0.2], pitch: 0.12, dist: 20 },
   { name: 'b8_platform_far', at: [60, 0], y: 'P', look: [1, 0], pitch: 0.1, dist: 14 },
 ];
-const VIEWS_UG = [   // 地下駅の出口 (九段下)。木は t 24 より外にあるので、出入口の中から見る
-  { name: 'u1_entrance', at: [4.1, 24], y: 'G', look: [0, -1], pitch: 0.3, dist: 7 },
-  { name: 'u2_entrance_high', at: [4.1, 22], y: 'G', look: [0, -1], pitch: 0.9, dist: 11 },
-  { name: 'u3_side', at: [12, 14], y: 'G', look: [-1, 0], pitch: 0.2, dist: 7 },
+const VIEWS_UG = [   // 地下駅の出口 (九段下)。出口は s=54 (靖国通りの南の歩道)。広間は床 F = -14.33
+  { name: 'u1_entrance', at: [54, 27], y: 'G', look: [0, -1], pitch: 0.3, dist: 8 },
+  { name: 'u2_entrance_high', at: [54, 24], y: 'G', look: [0, -1], pitch: 0.9, dist: 11 },
+  { name: 'u3_side', at: [62, 16], y: 'G', look: [-1, 0], pitch: 0.2, dist: 7 },
+  { name: 'u4_hall_stair', at: [54, -9], y: -14.33, look: [0, 1], pitch: 0.12, dist: 6 },
+  { name: 'u5_hall_long', at: [20, -5], y: -14.33, look: [1, 0], pitch: 0.08, dist: 8 },
 ];
 const VIEWS = [
   { name: 'p1_walk_aerial', at: [-200, -60], y: 'G', look: [-0.5, -1], pitch: 0.6, dist: 130 },
@@ -101,7 +103,7 @@ const VIEWS = [
   const extIdle = async () => { for (let k = 0; k < 200; k++) { await frames(2); if (await page.evaluate(() => !window.__railext || window.__railext.stats.idle)) return; } console.log('区間の読み込みが終わらない'); };
   for (const v of (bridge ? VIEWS_BRIDGE : st.site && st.site.kind === 'underground' ? VIEWS_UG : VIEWS)) {
     if (only && !only.split(',').includes(v.name)) continue;
-    const [x, z] = XZ(...v.at), y = v.y === 'P' ? f.py : v.y === 'F' ? f.gy + floor : f.gy;
+    const [x, z] = XZ(...v.at), y = typeof v.y === 'number' ? v.y : v.y === 'P' ? f.py : v.y === 'F' ? f.gy + floor : f.gy;
     const [lx, lz] = [f.sx * v.look[0] + f.nx * v.look[1], f.sz * v.look[0] + f.nz * v.look[1]];
     const face = Math.atan2(lx, lz);
     await page.evaluate(([x, y, z, face]) => window.__ride.place(x, y, z, face), [x, y, z, face]);
