@@ -22,6 +22,11 @@ const VIEWS_BRIDGE = [   // 橋上駅舎 (大船)
   { name: 'b7_exterior', at: [215, 20], y: 'G', look: [-1, -0.2], pitch: 0.12, dist: 20 },
   { name: 'b8_platform_far', at: [60, 0], y: 'P', look: [1, 0], pitch: 0.1, dist: 14 },
 ];
+const VIEWS_UG = [   // 地下駅の出口 (九段下)。木は t 24 より外にあるので、出入口の中から見る
+  { name: 'u1_entrance', at: [4.1, 22], y: 'G', look: [0, -1], pitch: 0.35, dist: 7 },
+  { name: 'u2_entrance_high', at: [4.1, 20], y: 'G', look: [0, -1], pitch: 1.0, dist: 9 },
+  { name: 'u3_inside', at: [4.1, 17.5], y: 'G', look: [0, -1], pitch: 0.3, dist: 5 },
+];
 const VIEWS = [
   { name: 'p1_walk_aerial', at: [-200, -60], y: 'G', look: [-0.5, -1], pitch: 0.6, dist: 130 },
   { name: 'p2_walk_far', at: [-300, -230], y: 'G', look: [0.2, -1], pitch: 0.55, dist: 150 },
@@ -94,7 +99,7 @@ const VIEWS = [
   await page.evaluate(() => { window.__trains.hold = Date.now() / 1000; });
   const frames = (n) => page.evaluate((n) => new Promise((r) => { let k = 0; const fn = () => (++k >= n ? r() : requestAnimationFrame(fn)); requestAnimationFrame(fn); }), n);
   const extIdle = async () => { for (let k = 0; k < 200; k++) { await frames(2); if (await page.evaluate(() => !window.__railext || window.__railext.stats.idle)) return; } console.log('区間の読み込みが終わらない'); };
-  for (const v of (bridge ? VIEWS_BRIDGE : VIEWS)) {
+  for (const v of (bridge ? VIEWS_BRIDGE : st.site && st.site.kind === 'underground' ? VIEWS_UG : VIEWS)) {
     if (only && !only.split(',').includes(v.name)) continue;
     const [x, z] = XZ(...v.at), y = v.y === 'P' ? f.py : v.y === 'F' ? f.gy + floor : f.gy;
     const [lx, lz] = [f.sx * v.look[0] + f.nx * v.look[1], f.sz * v.look[0] + f.nz * v.look[1]];

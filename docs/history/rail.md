@@ -44,3 +44,4 @@ CLAUDE.md から移した履歴（確認したこと・未確認・気になる�
 - 日本武道館 (2026-11-29。工程 2〜4): 作り込み (建物 16・木 1,031・道の小物)・外観 `budokan` (八角形・銀の屋根・擬宝珠・田安門)・全部の作り直し 2 回一致・`linecheck.js --line tozai` 18/18・`landmarkwarp.js` 6 OK。`rail_ext_split.py` の作り込みの範囲が複数のときの振り分けを直した。未確認は #147〜#150。詳細は `docs/history/plans/nippon-budokan.md`。
 
 - 2026-11-29: 九段下の `exits` の「日本武道館（九段下駅から徒歩）」を消した (ランドマークの★と重複)。武道館のワープ先は `landmarks[].warp`。詳細は `docs/history/plans/nippon-budokan.md` の末尾。
+- 2026-11-29: 九段下 2 番出口の階段の口が地面 (地形・道路) で隠れていたのを直した (持ち主の画面。中へは入れるが、上から見ると草の地面で階段が見えない)。`stationsite.js` の `patchHoles` (地形・道路・遠い地形の材質に、地面の穴の長方形の中を描かないシェーダーを足す) と、出口の階段の上 (t = kiosk の t0 〜 階段の上の端) の穴。あわせて出入口の中の作り込みの木 (`detail_trees`。`rail_ext.py` は `site.clear` で除いていない) を、読み込み時に `siteClearTest` で除いた。`siteshot.js` に九段下の視点 (`VIEWS_UG`) を足した。`undergroundcheck.js` 15/15、画面 3 枚。**未確認**: スマホ実機、夜の見え方、他の地下駅 (出入口を足すとき `addSurfaceHole` が最大 4 つ)。`rail_ext.py` 側の `detail_trees` の除外は未修正 (データの作り直しは持ち主の PC)。

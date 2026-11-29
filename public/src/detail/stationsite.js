@@ -123,6 +123,14 @@ function cutter(fr, holes) {
   };
 }
 
+// 地下の駅の出入口の範囲 (site.clear = [s0, s1, t0, t1]) の中か。地下駅でなければ null
+export function siteClearTest(st) {
+  const fr = st.site && st.site.kind === 'underground' && st.site.clear && siteFrame(st);
+  if (!fr) return null;
+  const [s0, s1, t0, t1] = st.site.clear;
+  return (x, z) => { const [s, t] = fr.st(x, z); return s > s0 - 1 && s < s1 + 1 && t > t0 - 1 && t < t1 + 1; };
+}
+
 // (x, z) がホームの穴 (と縁から pad m) にかかるか (屋根の柱・ベンチ・駅名標を置かない)
 export function siteBlocked(st, pad = 1.0) {
   const fr = siteFrame(st), holes = siteHoles(st), bl = (st.site && st.site.blocked) || [];   // blocked: 橋上駅舎のホームの階段の範囲 [s0, s1, t0, t1]
@@ -164,6 +172,30 @@ const COL = {
   pave: C('#b8a58c'), paveD: C('#a38f76'), curb: C('#c9c5bc'), grass: C('#6f8a4e'), wing: C('#e6dfd0'), awning: C('#2e5a45'),
   shop: C('#6f8790'), lamp: C('#fff6dc'), post: C('#8e8a82'), lattice: C('#4b463f'), taxi: C('#1d2023'), roofL: C('#f2f2ea'),
 };
+
+// 地面の穴 (地下の駅の出入口の階段の口。地形・道路は地下からは裏が見えないだけで、上からは階段を覆ってしまう)。
+// 回転した長方形 (中心 cx,cz・s の向き sx,sz・t の向き nx,nz・半分の長さ hs,ht) を最大 4 つ。材質に patchHoles をかけると、その中の面を描かない。
+const HOLE_A = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0)), HOLE_B = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 1, 0, 0));
+let holeN = 0;
+function addSurfaceHole(cx, cz, fr, hs, ht) {
+  if (holeN >= HOLE_A.length) return;
+  HOLE_A[holeN].set(cx, cz, fr.sx, fr.sz); HOLE_B[holeN].set(fr.nx, fr.nz, hs, ht); holeN++;
+}
+export function patchHoles(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uHoleA = { value: HOLE_A }; sh.uniforms.uHoleB = { value: HOLE_B };
+    sh.vertexShader = 'varying vec3 vHolePos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHolePos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vHolePos;\nuniform vec4 uHoleA[4];\nuniform vec4 uHoleB[4];\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>',
+      `#include <clipping_planes_fragment>
+      for (int i = 0; i < 4; i++) {
+        vec2 d = vHolePos.xz - uHoleA[i].xy;
+        float u = dot(d, uHoleA[i].zw), v = dot(d, uHoleB[i].xy);
+        if (uHoleB[i].z > 0.0 && abs(u) < uHoleB[i].z && abs(v) < uHoleB[i].w) discard;
+      }`);
+  };
+  mat.customProgramCacheKey = () => 'surfaceHoles';
+  return mat;
+}
 
 export function buildStationSite(st, world) {
   const site = st.site, fr = siteFrame(st);
@@ -1011,6 +1043,8 @@ function buildUndergroundSite(st, world) {
   hq(CEILM, esc - ws, esc + ws, k0, k1, G + KH + 0.3, COL.ceil, true);
   for (const sgn of [-1, 1]) wallC(esc + sgn * ws, k0, esc + sgn * ws, k1, G - 0.5, KH + 1, 0.2);
   sign(text([['2', 90, 60, '#fff', 70], ['九段下駅', 56, 40, '#fff', 330, 'left'], ['東京メトロ 東西線・半蔵門線', 28, 100, '#fff', 330, 'left']], '#009bbf', '#fff'), 768, 128, esc, k1 + 0.22, G + KH + 0.0, ew + 1.5, 0.9, 1);
+  // 階段の口の上の地面を抜く (屋根の下の、天井が地面より上にある所 t = kt0 〜 etTop)
+  { const [hx, hz] = fr.xz(esc, (kt0 + etTop) / 2); addSurfaceHole(hx, hz, fr, ew / 2, (etTop - kt0) / 2); }
   // 地上の端 (出入口の床) の高さの当たり判定: 階段の上の端から出入口の南の端まで
   col.poly.push([ring(esc - ew / 2, esc + ew / 2, etTop - 0.05, k1 + 0.2), G - 0.4, G + 0.05]);
   // 階段の口の上の空間 (出入口の中。屋根まで)
