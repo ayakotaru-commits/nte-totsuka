@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>fight view (確認用)</title>
+<!-- 日本武道館 格闘大会の画面 (public/src/fight/draw.js) だけを、街を読み込まずに確認するページ。
+     使い方: リポジトリの直下を配信して開く → /tools/dev/fightview.html?scene=fight&opp=1&frames=240
+       scene = fight (CPU どうしで frames コマ進めた画面) / poses (全部の姿勢を並べる) / menu (選ぶ画面の背景)、opp = 相手 0〜2、seed = 乱数の種、
+       moves = 自分が出す技 (例 hado,sho,hp。順に試す。scene=fight のとき自分も CPU の代わりに出す)
+     tools/dev/fightshot.js が撮る -->
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%}</style>
+<canvas id="c"></canvas>
+<script type="module">
+import { Game, Brain, MOVES } from '../../public/src/fight/game.js';
+import { Stage, LOOKS, poseOf } from '../../public/src/fight/draw.js';
+import { OPPONENTS } from '../../public/src/fight/event.js';
+const Q = new URLSearchParams(location.search);
+const scene = Q.get('scene') || 'fight', opp = OPPONENTS[+(Q.get('opp') || 0)], frames = +(Q.get('frames') || 200);
+const seeded = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+const st = new Stage(document.getElementById('c'));
+st.setNames('あなた', opp.name);
+const looks = [LOOKS.player, opp.look];
+const N = { left: 0, right: 0, up: 0, down: 0, lp: 0, hp: 0, lk: 0, hk: 0, hado: 0, sho: 0 };
+if (scene === 'poses') {
+  // 姿勢の一覧: 2 人分を、技ごとに最大の姿勢で並べる (1 枚の画像に 4 x 4)
+  const g = new Game();
+  const names = ['stand', 'walk', 'crouch', 'block', 'jump', 'hit', 'fall', 'win', ...Object.keys(MOVES).filter((m) => m !== 'throw')];
+  const c = st.c; st.resize();
+  c.setTransform(st.dpr, 0, 0, st.dpr, 0, 0); c.fillStyle = '#2a2d44'; c.fillRect(0, 0, st.w, st.h);
+  const cols = 5, rows = Math.ceil(names.length / cols), cw = st.w / cols, ch = st.h / rows;
+  names.forEach((n, i) => {
+    const f = g.fighters[0]; f.reset(0, 1); f.air = false;
+    if (n in MOVES) { f.st = 'attack'; f.move = n; f.t = MOVES[n].su + 1; f.crouch = !!MOVES[n].crouch; f.air = !!MOVES[n].air || n === 'sho'; f.y = f.air ? 40 : 0; }
+    else if (n === 'crouch') f.crouch = true; else if (n === 'block') f.block = true; else if (n === 'jump') { f.air = true; f.y = 40; f.st = 'jump'; }
+    else if (n === 'hit') { f.st = 'hit'; f.stun = 10; } else if (n === 'fall') { f.st = 'down'; f.t = 20; f.kdT = 30; } else if (n === 'win') f.winPose = true; else if (n === 'walk') { f.st = 'walk'; f.vx = 230; }
+    const k = Math.min(cw / 220, ch / 260);
+    c.save(); c.translate((i % cols) * cw + cw / 2, Math.floor(i / cols) * ch + ch * 0.8); c.scale(k, k);
+    // 論理座標の地面 (470) に合わせて平行移動
+    c.translate(0, -470); f.x = 0;
+    import('../../public/src/fight/draw.js').then(() => {});
+    c.restore();
+  });
+  // 描画は Stage.frame を 1 人ずつ使えないので、drawFighter を公開している窓口で
+  const { drawOne } = await import('../../public/src/fight/draw.js');
+  c.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
+  names.forEach((n, i) => {
+    const f = new Game().fighters[0]; f.reset(0, 1);
+    if (n in MOVES) { f.st = 'attack'; f.move = n; f.t = MOVES[n].su + 1; f.crouch = !!MOVES[n].crouch; f.air = !!MOVES[n].air || n === 'sho'; f.y = f.air ? 40 : 0; }
+    else if (n === 'crouch') f.crouch = true; else if (n === 'block') f.block = true; else if (n === 'jump') { f.air = true; f.y = 40; f.st = 'jump'; }
+    else if (n === 'hit') { f.st = 'hit'; f.stun = 10; } else if (n === 'fall') { f.st = 'down'; f.t = 20; f.kdT = 30; } else if (n === 'win') f.winPose = true; else if (n === 'walk') { f.st = 'walk'; f.vx = 230; }
+    const k = Math.min(cw / 240, ch / 280);
+    c.save(); c.translate((i % cols) * cw + cw / 2, Math.floor(i / cols) * ch + ch * 0.82); c.scale(k, k); c.translate(0, -470);
+    f.x = 0; drawOne(c, f, looks[i % 2], 1.0); c.restore();
+    c.fillStyle = '#fff'; c.font = '14px sans-serif'; c.textAlign = 'center'; c.fillText(n, (i % cols) * cw + cw / 2, Math.floor(i / cols) * ch + 16);
+  });
+} else {
+  const rng = seeded(+(Q.get('seed') || 7));
+  const g = new Game({ rng, p2: { name: opp.name, hp: opp.hp } });
+  const b0 = new Brain(g, 0, 3, rng), b1 = new Brain(g, 1, opp.level, rng);
+  const script = (Q.get('moves') || '').split(',').filter(Boolean);
+  if (scene === 'menu') { g.phase = 'menu'; }
+  else {
+    let n = 0, sc = 0, hold = 0;
+    while (n < frames) {
+      const i0 = b0.tick(), i1 = b1.tick();
+      if (script.length && g.phase === 'fight') { hold++; if (hold % 50 === 1 && sc < script.length * 2) { const m = script[(sc++) % script.length]; g.fighters[0].x = Math.min(g.fighters[0].x, 600); } }
+      g.step([i0, i1]); n++;
+      if (g.phase === 'ko' && g.pt > 160 && g.matchWinner < 0) g.nextRound();
+    }
+  }
+  const draw = () => { st.frame(g, looks, 3.2, { menu: scene === 'menu' }); window.__done = true; };
+  draw();
+}
+window.__done = true;
+</script>

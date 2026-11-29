@@ -53,12 +53,13 @@ export const GROUPS = ['戦闘', 'スタミナ', '特殊攻撃', '必殺技', '�
 export const MAX_LV = 50;
 export const expNeed = (lv) => 100 + 50 * (lv - 1);          // lv → lv+1 に要る経験値
 export const BONUS_STEP = 0.1, BONUS_RATE = 0.1;
-export const EXP = { kill: 5, swarmClear: 100, rhythmClear: 60, arcadeClear: 60 };
+export const EXP = { kill: 5, swarmClear: 100, rhythmClear: 60, arcadeClear: 60, fightWin: 30, fightClear: 100 };
 // イベントを初めてクリアしたときに上がる項目 (イベントを足すときは 1 行足す)
 export const BONUS_EVENTS = {
   swarm:  { name: 'うな○ー大量発生クエスト', stat: 'atk', how: '100 体たおす' },
   rhythm: { name: 'リズム地獄（八坂神社・お札まき）', stat: 'hp', how: '「吉」以上' },
   arcade: { name: 'プロジェクトセマイ ワンルームステージ！', stat: 'stamina', how: 'ランク B 以上' },
+  fight:  { name: '日本武道館 格闘大会', stat: 'def', how: '3 人抜き' },
 };
 
 // ---- 特殊攻撃 (K): 使うと cd 秒のリキャスト (再使用待ち) に入り、跳び斬り上げ (4) → 急降下の十字斬り (5) を出す。mult = 手順ごとのダメージの倍率 (特殊攻撃力・属性が掛かる) ----

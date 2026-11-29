@@ -98,6 +98,21 @@
   <div id="rh-rank"></div><div id="rh-count"></div>
   <div class="q-btns"><button class="tbtn" id="rh-again"><b>Y</b> もう一回</button><button class="tbtn" id="rh-quit"><b>N</b> やめる</button></div>
 </div>
+<!-- イベント「日本武道館 格闘大会」(src/fight/event.js) -->
+<div id="fg-ask" hidden>
+  <div class="q-title">🥋 日本武道館 格闘大会 🥋</div>
+  <div class="q-body">武道館に入って、格闘ゲームで 3 人抜きに挑みますか？<br>波動拳・昇龍拳で勝負！</div>
+  <div class="q-btns"><button class="tbtn" id="fg-yes"><b>Y</b> はいる</button><button class="tbtn" id="fg-no"><b>N</b> やめとく</button></div>
+</div>
+<div id="fg-root" hidden>
+  <canvas id="fg-canvas"></canvas>
+  <div id="fg-card" class="fg-card" hidden></div>
+  <div id="fg-help" hidden>←→ 移動　↑ ジャンプ　↓ しゃがみ　J/U パンチ　K/I キック　O 波動拳　L 昇龍拳　Esc 一時停止</div>
+  <div id="fg-pad" hidden>
+    <div class="fg-dpad"><button data-k="up">▲</button><button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button></div>
+    <div class="fg-act"><button data-k="lp">弱P</button><button data-k="hp">強P</button><button data-k="hado" class="sp">波動</button><button data-k="lk">弱K</button><button data-k="hk">強K</button><button data-k="sho" class="sp">昇龍</button></div>
+  </div>
+</div>
 <!-- イベント「ゲームセンター リズムステージ」(src/arcade/event.js) -->
 <div id="ar-ask" hidden>
   <div class="q-title">♪ <span class="nw">プロジェクトセマイ</span> <span class="nw">ワンルームステージ！</span> ♪</div>

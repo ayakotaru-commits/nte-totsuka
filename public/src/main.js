@@ -48,6 +48,7 @@ import { preloadVRM } from './character.js';
 import { Swarm, SITE as SWARM_SITE } from './swarm/event.js';
 import { Rhythm, SITE as RHYTHM_SITE } from './rhythm/event.js';
 import { Arcade, SITE as ARCADE_SITE } from './arcade/event.js';
+import { Fight } from './fight/event.js';
 import { buildShrines } from './shrine.js';
 import { loadLastPos, startLastPosSaver } from './lastpos.js';
 
@@ -197,6 +198,8 @@ async function main() {
     // 延ばした先の駅 (東戸塚・保土ケ谷・横浜) の印を選んだとき: その駅のホームの上に立つ (地図の外。改札は無いのでホームへ直接)
     const sp = ride ? ride.stationSpots().find((q) => Math.hypot(q.x - x, q.z - z) < 3) : null;
     if (sp) { ride.place(sp.x, sp.y, sp.z, sp.face); toggleMap(); return; }
+    // 日本武道館 格闘大会の印を選んだとき: 入口の前 (地図の外。電車の延長で読み込む範囲) へ。高さはランドマークの足元に合わせる
+    if (fight.site && Math.hypot(fight.site.center[0] - x, fight.site.center[1] - z) < 3 && ride) { const w = fight.site.warp; ride.place(w.x, w.y, w.z, w.face); toggleMap(); return; }
     // 千葉ドリームランドの印を選んだとき: 園内の道の上の決まった点へ (遠くから跳ぶと園内がまだ読み込まれていないので、建物の中に出ないよう、道の点にしてある。tools/park_crowd.py)
     const ps = parkSpots.find((q) => Math.hypot(q.x - x, q.z - z) < 3);
     if (ps) {
@@ -255,7 +258,7 @@ async function main() {
     player.teleport(p.x, p.z); player.facing = last.facing; cam.yaw = last.yaw; cam.update(0, player.pos, true);
   }
   const lastSaver = startLastPosSaver(Q, () =>
-    (menu?.open || arcade.active || rhythm.playing || swarm.state !== 'idle' || ride?.riding || parkRide?.riding || photo.active) ? null
+    (menu?.open || gameOn() || rhythm.playing || swarm.state !== 'idle' || ride?.riding || parkRide?.riding || photo.active) ? null
       : { x: player.pos.x, z: player.pos.z, facing: player.facing, yaw: cam.yaw });
 
   // イベント「うな○ー大量発生クエスト」(グランシティの中庭に入ると、受けるか聞く。swarm/event.js)。?noswarm で無効、?swarm で開いてすぐ始める (確認用)
@@ -281,6 +284,13 @@ async function main() {
     player.teleport(ARCADE_SITE.center[0], ARCADE_SITE.center[1]); player.facing = -Math.PI / 2;
   }
   window.__arcade = arcade; // 確認用 (tools/dev/arcadecheck.js)
+
+  // イベント「日本武道館 格闘大会」(日本武道館の正面の入口。fight/event.js)。2D の対戦格闘。?nofight で無効、?fight で開いてすぐ始める、?fight=auto で自動で戦う (確認用)、?fight=ask で入口に立つだけ
+  const fight = new Fight({ player, status: stats, ext, onClose: () => { if (!TOUCH) lock(); } });
+  if (Q.has('nofight') || (Q.has('shot') && !Q.has('fight'))) fight.disabled = true;
+  if (Q.has('fight')) { fight.autoOpen = Q.get('fight') !== 'ask'; fight.autoPlay = Q.get('fight') === 'auto'; }
+  window.__fight = fight; // 確認用 (tools/dev/fightcheck.js)
+  function gameOn() { return arcade.active || fight.active; }   // 画面いっぱいのゲーム (音ゲー・格闘) の間: 街の描画・操作を止める
   const NOIN = { ax: 0, az: 0, pressed: () => false, held: () => false, press() {}, setHeld() {}, endFrame() {} }; // ゲーム画面の間、キャラに渡す (S D F J K L で歩かない)
 
   const shopPlaces = await loadShops();   // 洋服屋 (data/shops.json)。入口の印 (地図) と、入口の見た目・入りかたに使う
@@ -289,6 +299,7 @@ async function main() {
     { name: 'うな○ー大量発生クエスト', x: SWARM_SITE.center[0], z: SWARM_SITE.center[1], color: '#2f9e64', active: () => swarm.running, off: swarm.disabled },
     { name: 'リズム地獄(八坂神社)', x: RHYTHM_SITE.me[0], z: RHYTHM_SITE.me[1], color: '#d23c34', active: () => rhythm.playing, off: rhythm.disabled },
     { name: 'プロジェクトセマイ ワンルームステージ！', x: ARCADE_SITE.center[0], z: ARCADE_SITE.center[1], color: '#ff6fae', active: () => arcade.active, off: arcade.disabled },
+    ...(!fight.disabled && fight.site ? [{ name: '日本武道館 格闘大会', x: fight.site.center[0], z: fight.site.center[1], color: '#c8102e', glyph: '闘', active: () => fight.active, off: false }] : []),
     // 電車の乗り場 (戸塚駅の改札 = 東口のデッキが駅舎に入る所。ride.js)。印を選んでワープすると改札の前に立つ (warpTo)
     ...(!ride.disabled && ride.gates.length ? [{ name: '電車の乗り場（戸塚駅 改札）', x: ride.gates[0].top.x, z: ride.gates[0].top.z, color: '#1f5fae', glyph: '電', active: () => !!ride.riding }] : []),
     // 千葉ドリームランド (park.json の spots。tools/park_crowd.py)。印を選んでワープすると、その場所へ (warpTo)。パレード・花火の印は、始まる 40 秒前から最中まで点滅する
@@ -306,6 +317,7 @@ async function main() {
   if (!swarm.disabled) spotRings.addPolygon(SWARM_SITE.yard, { color: '#2f9e64' });
   if (!rhythm.disabled) spotRings.addPolygon(RHYTHM_SITE.area, { color: '#d23c34' });
   if (!arcade.disabled) spotRings.addPolygon(ARCADE_SITE.zone, { color: '#ff6fae' });
+  if (!fight.disabled && fight.site) spotRings.addPolygon(fight.site.zone, { color: '#c8102e', y: fight.site.gy });
   if (!ride.disabled && ride.gates.length) spotRings.addCircle(ride.gates[0].top.x, ride.gates[0].top.z, 2.4, { color: '#3f86e0', y: ride.gates[0].top.y, level: ride.gates[0].top.y });   // 電車の改札 (F で乗る)
 
   // マルチプレイ (サーバーが設定されているときだけ。net/config.js)
@@ -373,7 +385,7 @@ async function main() {
   // 撮影モード (photo.js): UI を全部消して、ズーム・視点だけにする。人と車は止める
   const photo = new PhotoMode({
     cam, touch: TOUCH,
-    canStart: () => !(menu?.open || bigmap.open || editor.open || arcade.active || rhythm.playing || swarm.state !== 'idle' || ride?.riding || parkRide?.riding),
+    canStart: () => !(menu?.open || bigmap.open || editor.open || gameOn() || rhythm.playing || swarm.state !== 'idle' || ride?.riding || parkRide?.riding),
   });
   window.__photo = photo; // 確認用 (tools/dev/photocheck.js)
   // PC: Esc でマウスの固定が外れたら (ブラウザは Esc のキー入力を渡さない) 撮影モードも終わる
@@ -383,7 +395,7 @@ async function main() {
     wardrobe, hairStyle, player, cam, status: stats, dom: renderer.domElement, lock, unlock,
     actions: { photo: () => photo.enter(), map: () => { rhythm.stop(); toggleMap(); }, time: () => { $('hud-time').textContent = tod.next(); }, help: () => { $('help').hidden = !$('help').hidden; } },
   });
-  $('menu-btn').addEventListener('click', () => { if (!bigmap.open && !arcade.active) menu.toggle(); });
+  $('menu-btn').addEventListener('click', () => { if (!bigmap.open && !gameOn()) menu.toggle(); });
   shops = new ShopTrigger({ places: shopPlaces, player, menu }); // 洋服屋の入口 (とどまると「入りますか？」)
   shopEntrances = new ShopEntrances({ scene, places: shopPlaces, world, player, trigger: shops, menu, rings: spotRings }); // 入口の扉・庇・看板と、足元の輪・案内文
   addEventListener('keydown', (e) => {
@@ -415,7 +427,7 @@ async function main() {
     // 長く止まった後 (タブの切り替えなど) に飛ばないよう、上限は 0.25 秒
     const dt = Math.min(clock.getDelta(), 0.25);
 
-    if (input.pressed('Tab') && (menu.open || (!bigmap.open && !arcade.active))) menu.toggle(); // メニュー (着替えなど)
+    if (input.pressed('Tab') && (menu.open || (!bigmap.open && !gameOn()))) menu.toggle(); // メニュー (着替えなど)
     photo.update(dt, input); // 撮影モード: I で入る・抜ける。歩き出し・Esc で抜ける (抜けたコマから、その入力はキャラに効く)
     // メニューを開いている間は、ほかのキー (T・R・M など) を効かせない。撮影モード中は T (時間帯) だけ
     const keys = menu.open ? NOIN : photo.active ? { ...NOIN, pressed: (c) => c === 'KeyT' && input.pressed(c) } : input;
@@ -425,18 +437,19 @@ async function main() {
     if (keys.pressed('KeyH')) $('help').hidden = !$('help').hidden;
     if (keys.pressed('KeyG')) exportGLB(built.group);
 
-    if (keys.pressed('KeyM') && !arcade.active) { rhythm.stop(); toggleMap(); }
+    if (keys.pressed('KeyM') && !gameOn()) { rhythm.stop(); toggleMap(); }
     if (bigmap.open && input.pressed('KeyF')) bigmap.centerOnPlayer();
 
     // マップ表示中はキャラを止める
     if (!bigmap.open) {
       // キャラの動きは 1/30 秒以下に刻んで進める (すり抜け防止)。ジャンプなどの「押した瞬間」は最初の 1 刻みだけに効かせる
       const n = Math.ceil(dt / (1 / 30) - 1e-6) || 1;
-      const inp = (arcade.active || menu.open || photo.active) ? NOIN : input; // ゲームセンターのゲーム画面の間は、キャラ・扉・ほかのイベントに入力を渡さない
+      const inp = (gameOn() || menu.open || photo.active) ? NOIN : input; // ゲームセンターのゲーム画面の間は、キャラ・扉・ほかのイベントに入力を渡さない
       doors.update(dt, player, inp);     // 扉の開け閉め (F)。押した瞬間を player より先に見る
       swarm.update(dt, inp);             // イベント (受けるか聞く表示の Y / N も、押した瞬間を player より先に見る)
       rhythm.update(dt, inp);            // イベント「お札まき」(同上。曲の間のカメラもここで決めるので、cam.update の後でもう一度)
       arcade.update(dt, input);          // イベント「ゲームセンター リズムステージ」(同上)
+      fight.update(dt, input);           // イベント「日本武道館 格闘大会」(同上)
       ride.update(dt, inp);              // 電車の乗り降り (F。乗っている間はキャラを動かさない)
       if (!ride.riding) parkRide.update(dt, inp);   // パークの観覧車 (同上)
       if (ride.riding) ride.view(dt);
@@ -445,12 +458,12 @@ async function main() {
         for (let i = 0; i < n; i++) { player.update(dt / n, inp, cam); if (n > 1) input.endFrame(); }
         cam.update(dt, player.pos, false, player);
       }
-      if (!menu.open && !arcade.active && !rhythm.playing) shops.update(dt); // 洋服屋の入口
+      if (!menu.open && !gameOn() && !rhythm.playing) shops.update(dt); // 洋服屋の入口
       shopEntrances?.update(dt);
       spotRings.update(dt);
       if (rhythm.playing) rhythm.view();
     }
-    if (mp) mp.update(dt, arcade.active ? NOIN : input);
+    if (mp) mp.update(dt, gameOn() ? NOIN : input);
     tod.update(dt);
     { // HP とスタミナの帯: いつも出す (撮影モードでは body 直下の部品として消える)。息切れの間はスタミナが赤、HP が 3 割を切ると赤
       const h = stats.hpFrac, hel = $('hp'), f = stats.staminaFrac, el = $('sta');
@@ -475,18 +488,18 @@ async function main() {
     if (parkInfo) {   // ショーの案内 (画面の 1 行) と、観客の指定
       const sch = parkSchedule(park, showClock(), parkInfo.paradeSec, parkInfo.live);
       parkInfo.sch = sch; parkWant = viewWant(park, sch, parkInfo.paradeSec);
-      const pl = park.ellipses['サンライズ・プラザ'].center, near2 = Math.hypot(player.pos.x - pl[0], player.pos.z - pl[1]) < 900 && !arcade.active;
+      const pl = park.ellipses['サンライズ・プラザ'].center, near2 = Math.hypot(player.pos.x - pl[0], player.pos.z - pl[1]) < 900 && !gameOn();
       const li = infoLine(sch);
       if (near2) { if (parkHud.textContent !== li.text) parkHud.textContent = li.text; parkHud.classList.toggle('soon', li.soon); }
       if (parkHud.hidden === near2) parkHud.hidden = !near2;
       // ライブの曲のクレジット (ステージの近く = 音が聞こえる所で、曲の最中だけ)。音が聞こえている間は出す
-      const la = parkAudio.state && parkAudio.state.live, show = !!(la && la.vol > 0.02 && la.song && !arcade.active);
+      const la = parkAudio.state && parkAudio.state.live, show = !!(la && la.vol > 0.02 && la.song && !gameOn());
       if (liveHud.hidden === show) liveHud.hidden = !show;
       if (show) { const txt = `♪ ${la.song.title}　${la.song.credit}`; if (liveHud.textContent !== txt) liveHud.textContent = txt; }
     }
     updateTreeLayers(camera);   // 近い木だけ葉の板の形 (trees.js。街・パーク・駅前・庭の全部)
-    if (!Q.has('nocrowd') && !arcade.active && !photo.active) crowd.update(dt, camera, player.pos.x, player.pos.z, tod.name, clock.elapsedTime, parkWant);
-    if (!Q.has('notraffic') && !arcade.active && !photo.active) traffic.update(dt, camera, player.pos.x, player.pos.z, tod.name, clock.elapsedTime, tod.cur.win);
+    if (!Q.has('nocrowd') && !gameOn() && !photo.active) crowd.update(dt, camera, player.pos.x, player.pos.z, tod.name, clock.elapsedTime, parkWant);
+    if (!Q.has('notraffic') && !gameOn() && !photo.active) traffic.update(dt, camera, player.pos.x, player.pos.z, tod.name, clock.elapsedTime, tod.cur.win);
     look.update(dt, tod.cur);
     detail.update(clock.elapsedTime); // detail (お試し)
     detail.railExt?.update(camera.position.x, camera.position.z); // 線路の延長: カメラの近くの区間を読み込む・遠い区間を捨てる
@@ -526,7 +539,7 @@ async function main() {
       }
     }
 
-    if (!arcade.active) { look.render(); labelRenderer.render(scene, camera); } // ゲーム画面の間は街を描かない (画面が全部おおわれるので、軽くなる)
+    if (!gameOn()) { look.render(); labelRenderer.render(scene, camera); } // ゲーム画面の間は街を描かない (画面が全部おおわれるので、軽くなる)
     lastSaver.tick(dt);
     input.endFrame();
   });
