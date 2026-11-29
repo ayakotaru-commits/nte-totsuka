@@ -14,6 +14,7 @@ import { buildLandmarks } from './landmark.js';
 import { canvasTexture } from './util.js';
 import { buildBuildings, makeBuildingMats } from '../city.js';
 import { budokanRoof } from './budokanroof.js';
+import { buildProps } from './props.js';
 import { releaseGeometryAfterUpload } from '../lowmem.js';
 
 const RAIL_TOP = 0.55;   // レールの上面 (地面から)。tools/rail_ext.py と同じ
@@ -116,6 +117,7 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
     trunk: new THREE.MeshStandardMaterial({ color: '#6b5540', roughness: 1 }),
     crown: new THREE.MeshStandardMaterial({ color: '#56743d', roughness: 1, flatShading: true }),
     conc: new THREE.MeshStandardMaterial({ color: '#a8a59c', roughness: 0.9 }),
+    bridge: new THREE.MeshStandardMaterial({ color: '#a8a59c', roughness: 0.9, side: THREE.DoubleSide }),
     dark: new THREE.MeshBasicMaterial({ color: '#0c0c0c', side: THREE.DoubleSide }),
     // 地下 (トンネル・地下の駅): 照明で明るい所なので、日の光・時間帯に関係ない色 (面ごとの明るさを頂点の色に入れてある)
     tunnel: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
@@ -140,6 +142,9 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
     return { pf, wl, wr, fy, cy, ring, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs),
       floor: Math.min(...fy), ceil: Math.min(...cy) };
   }
+  // 地面の種類ごとの色 (terrain.js の COVER_COLOR と同じ。1 草・2 舗装・3 土・4 木の下・5 明るい舗装)
+  const COVER_COL = [null, '#8aa364', '#6e6f73', '#b39c7a', '#6d8552', '#b3b0a8'].map((c) => c && new THREE.Color(c));
+  const propCols = new Set();
   const GEO = {   // 区間を捨てても dispose しない
     sleeper: new THREE.BoxGeometry(2.2, 0.14, 0.22),
     post: new THREE.BoxGeometry(0.25, 7.2, 0.25).translate(0, 3.6, 0),
@@ -199,9 +204,17 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
       const i = Math.floor(x / UCELL) - ui0, j = Math.floor(z / UCELL) - uj0;
       return i >= 0 && j >= 0 && i < N && j < N && ub[j * N + i] === 1;
     };
+    // 作り込みの地面の種類 (detail_cover。点群と航空写真の数値から決めた 2 m 升目。0 = 元の色)。写真は貼らない
+    const DC = D.detail_cover || null;
+    const coverAt = (x, z) => {
+      if (!DC) return 0;
+      const i = Math.floor((x - DC.x0) / DC.step), j = Math.floor((z - DC.z0) / DC.step);
+      return i >= 0 && j >= 0 && i < DC.nx && j < DC.nz ? DC.s.charCodeAt(j * DC.nx + i) - 48 : 0;
+    };
     const groundColor = (x, z, far) => {
       const n = Math.sin(x * 0.031) * Math.sin(z * 0.027) * 0.06 + Math.sin(x * 0.11 + z * 0.07) * 0.03;
-      tmp.copy(far ? FAR : isUrban(x, z) ? TOWN : GRASS);
+      const k = far ? 0 : coverAt(x, z);
+      tmp.copy(k ? COVER_COL[k] : far ? FAR : isUrban(x, z) ? TOWN : GRASS);
       return tmp.multiplyScalar(1 + n);
     };
 
@@ -503,6 +516,58 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
         geo.computeVertexNormals();
         mesh(geo, MAT.road, 'ext_walks');
       }
+    }
+
+    // 作り込みの道沿いの小物 (電柱・電線・街灯・横断歩道・停止線・ガードパイプ・自販機・カーブミラー。地図の中と同じ props.js の形。当たり判定は 1 回だけ登録)
+    if (D.detail_props) {
+      const dp = D.detail_props;
+      const pr = buildProps({ poles: [], wires: [], paint: [], tomare: [], guardRails: [], vending: [], mirrors: [], ...dp });
+      pr.group.name = 'ext_detail_props';
+      g.add(pr.group);
+      if (opts.emissiveSink) opts.emissiveSink.push(...pr.emissive);
+      if (dp.cols && world && !propCols.has(keyOf(a, b))) { propCols.add(keyOf(a, b)); world.addColliders(dp.cols, true); }
+    }
+
+    // 作り込みの橋 (川・線路をまたぐ道。路面 = 点の列 [x, z, y] を 2 m おきに結んだ帯。桁・高欄・歩ける当たり判定)
+    if (D.detail_bridges && D.detail_bridges.length) {
+      const pos = [], idx = [], rail = [], polys = [], lines = [];
+      const quad = (A, B, C, Dd) => { const o = pos.length / 3; for (const q of [A, B, C, Dd]) pos.push(...q); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+      for (const br of D.detail_bridges) {
+        const hw = br[0] / 2, P = br.slice(1);
+        for (let k = 0; k + 1 < P.length; k++) {
+          const [ax, az, ay] = P[k], [bx, bz, by] = P[k + 1], L = Math.hypot(bx - ax, bz - az);
+          if (L < 0.05) continue;
+          const ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz, nz = ux, T = 0.7;
+          const c = (x, z, y, s, d) => [x + nx * hw * s, y - d, z + nz * hw * s];
+          quad(c(ax, az, ay, 1, 0), c(ax, az, ay, -1, 0), c(bx, bz, by, -1, 0), c(bx, bz, by, 1, 0));                // 路面
+          quad(c(ax, az, ay, 1, T), c(bx, bz, by, 1, T), c(bx, bz, by, -1, T), c(ax, az, ay, -1, T));                // 底
+          quad(c(ax, az, ay, 1, 0), c(bx, bz, by, 1, 0), c(bx, bz, by, 1, T), c(ax, az, ay, 1, T));                  // 側面
+          quad(c(bx, bz, by, -1, 0), c(ax, az, ay, -1, 0), c(ax, az, ay, -1, T), c(bx, bz, by, -1, T));
+          for (const sd of [1, -1]) {                                                                                  // 高欄 (厚さ 0.2 m・高さ 1 m の壁)
+            const q = (x, z, y, o, h) => [x + nx * (hw + o) * sd, y + h, z + nz * (hw + o) * sd];
+            for (const [o0, o1] of [[0.1, -0.1]]) {
+              rail.push(q(ax, az, ay, o0, 0), q(bx, bz, by, o0, 0), q(bx, bz, by, o0, 1), q(ax, az, ay, o0, 1));
+              rail.push(q(ax, az, ay, o1, 0), q(ax, az, ay, o1, 1), q(bx, bz, by, o1, 1), q(bx, bz, by, o1, 0));
+              rail.push(q(ax, az, ay, o1, 1), q(ax, az, ay, o0, 1), q(bx, bz, by, o0, 1), q(bx, bz, by, o1, 1));
+            }
+          }
+          const y0 = Math.min(ay, by) - T, y1 = (ay + by) / 2;
+          polys.push([[[ax + nx * hw, az + nz * hw], [ax - nx * hw, az - nz * hw], [bx - nx * hw, bz - nz * hw], [bx + nx * hw, bz + nz * hw]], y0, y1]);
+        }
+        for (const sd of [1, -1]) lines.push([0.1, 1.0, ...P.flatMap(([x, z, y], k) => { const k0 = Math.max(0, k - 1), k1 = Math.min(P.length - 1, k + 1), ex = P[k1][0] - P[k0][0], ez = P[k1][1] - P[k0][1], L = Math.hypot(ex, ez) || 1; return [x - ez / L * (hw + 0.0) * sd, z + ex / L * (hw + 0.0) * sd, y]; })]);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      mesh(geo, MAT.bridge, 'ext_bridge_deck', true);
+      if (rail.length) {
+        const rg = new THREE.BufferGeometry(), ri = [];
+        for (let o = 0; o < rail.length; o += 4) ri.push(o, o + 1, o + 2, o, o + 2, o + 3);
+        rg.setAttribute('position', new THREE.Float32BufferAttribute(rail.flat(), 3)); rg.setIndex(ri); rg.computeVertexNormals();
+        mesh(rg, MAT.bridge, 'ext_bridge_rail', true);
+      }
+      const bk = 'br' + keyOf(a, b);
+      if (world && !propCols.has(bk)) { propCols.add(bk); world.addColliders({ poly: polys, line: lines }, true); }
     }
 
     // 木 (幹と、丸い葉のかたまり。位置は決まりで散らしたもの。色は通し番号で決める)

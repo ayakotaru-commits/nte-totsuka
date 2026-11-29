@@ -9,7 +9,7 @@ import math
 
 import lidar_shape as LS
 
-KEEP = ("id", "part", "style", "y", "h", "minH", "outer", "holes", "roof", "roofs", "rc", "floors", "plain")
+KEEP = ("id", "part", "style", "y", "h", "minH", "outer", "holes", "roof", "roofs", "rc", "floors", "plain", "color")
 
 
 def style_of(ring, h):

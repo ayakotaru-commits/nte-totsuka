@@ -80,7 +80,7 @@ export async function loadDetail({ scene, city, world, built, props, ext = null,
     scene.add(tb.group);
     parts.push({ set: (v) => { tb.group.visible = v; } });
     if (ext) { // 線路の延長 (地図の北の端 → 横浜駅。data/rail_ext/)。V キーに関係なく出す (ホームの当たり判定があるので)
-      railExt = buildRailExt(ext, world, city.bounds, { low: LOW_MEM, park: park ? createParkCut(park, ext) : null, windowSink: built.windowMats });
+      railExt = buildRailExt(ext, world, city.bounds, { low: LOW_MEM, park: park ? createParkCut(park, ext) : null, windowSink: built.windowMats, emissiveSink: emissive });
       scene.add(railExt.group);
       if (park) { parkApi = buildPark(park, world, { low: LOW_MEM, sink: built.windowMats }); scene.add(parkApi.group); }   // パークの光る材質は、地形が読めた後に作るものも time.js の配列 (built.windowMats) へ直接入れる (以前は後から作った分が夜に光らなかった)
     }

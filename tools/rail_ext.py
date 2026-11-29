@@ -1177,6 +1177,7 @@ def main(routes_only=None):
         buildings = [b for b in buildings if not any(landmark_in(m, sum(q[0] for q in b[0]) / len(b[0]), sum(q[1] for q in b[0]) / len(b[0]), "clear") for m in lmarks)]
         print(f"  ランドマークの範囲の建物を除いた: {n0 - len(buildings)} 棟")
     detail_buildings = []
+    zone_data = []   # [(範囲, DSM, 航空写真)] 地面と木の作り込みに使う
     for zone in detail_zones(cfg.get("landmarks", [])):
         dsm_bin = zone[5] / "lidar_dsm.bin"
         if not dsm_bin.exists():
@@ -1191,6 +1192,18 @@ def main(routes_only=None):
         ortho = LS.Ortho(zone[5] / "ortho_rgb.bin", zone[5] / "ortho_rgb.json")
         db, st = detail_build.shape(det, dsm, ortho, REF)
         detail_buildings += db
+        zone_data.append((zone, dsm, ortho))
+        wf = ROOT / "data" / f"detail_walls_{zone[5].name}.json"   # 壁の色 (tools/detail_walls.py が Mapillary から読んだ結果。建物の並びが変わっていれば中心がずれるので使わない)
+        if wf.exists():
+            wc = json.loads(wf.read_text(encoding="utf-8"))["colors"]
+            n_wc = 0
+            for d in db:
+                top = next((q for q in db if q["id"] == d.get("part", d["id"])), d)
+                c = wc.get(top["id"])
+                if c and math.hypot(sum(q[0] for q in top["outer"]) / len(top["outer"]) - c[1], sum(q[1] for q in top["outer"]) / len(top["outer"]) - c[2]) < 1.0:
+                    d["color"] = c[0]
+                    n_wc += 1 if "part" not in d else 0
+            print(f"  壁の色 (Mapillary): {n_wc} 棟")
         print(f"  作り込みの建物: {st['in']} 棟 → 形を直した {st['shaped']}・勾配屋根の部分 {st['pitched']}・箱のまま {st['flat']}・屋根の色 {st['rc']}・追加の段 {st['parts']}")
     print(f"建物: {len(buildings)} (作り込み {len(detail_buildings)})")
 
@@ -1215,6 +1228,32 @@ def main(routes_only=None):
             out_roads.append([round(w, 1)] + cur)
     print(f"道路: {len(out_roads)}")
 
+    # 作り込みの範囲の橋 (道路中心線の vt_lvorder = 1。川・線路をまたぐ道。以前は除いていたので道が途切れ、川の溝 (#121) を歩けなかった)。
+    # 両端の地面の高さの間を 2 m おきの点でつないだ路面 [幅, [x, z, y], ...]。railext.js が桁・高欄を作り、歩ける当たり判定も入れる
+    detail_bridges = []
+    zones_b = detail_zones(cfg.get("landmarks", []))
+    for rd in roads if zones_b else []:
+        pr = rd["props"]
+        if pr.get("vt_lvorder", 0) != 1 or pr.get("vt_motorway") == 1:
+            continue
+        pts = rd["pts"]
+        if len(pts) < 2 or not any(detail_in(zn, x, z) for x, z in pts for zn in zones_b):
+            continue
+        w = max(2.5, min(30.0, (pr.get("vt_width") or 0) / 100 or RANK_W.get(pr.get("vt_rnkwidth"), 4.0)))
+        g0, g1 = dem0(*pts[0]), dem0(*pts[-1])
+        tot = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:])) or 1.0
+        dense, run = [], 0.0
+        for a, b in zip(pts, pts[1:]):
+            L = math.hypot(b[0] - a[0], b[1] - a[1])
+            n = max(1, math.ceil(L / 2.0))
+            for k in range(n):
+                t = k / n
+                dense.append([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, g0 + (g1 - g0) * (run + L * t) / tot])
+            run += L
+        dense.append([pts[-1][0], pts[-1][1], g1])
+        detail_bridges.append([round(w, 1)] + [[round(q[0], 1), round(q[1], 1), round(q[2] + 0.1, 2)] for q in dense])
+    print(f"作り込みの橋: {len(detail_bridges)} (長さ {sum(len(b) - 2 for b in detail_bridges) * 2} m ほど)")
+
     # 駅の site の promenade (入園口へ歩く道。駅の向きの座標 [幅, [s, t], ...] → 地図の座標): 道路と同じ形の帯 (歩道の色で描く)
     out_walks = []
     for st in stations:
@@ -1226,6 +1265,28 @@ def main(routes_only=None):
     dwalks = detail_walks(out_roads, detail_zones(cfg.get("landmarks", [])))
     out_walks += dwalks
     print(f"歩道: {len(out_walks)} (作り込みの道沿い {len(dwalks)})")
+
+    # ---------- 作り込みの地面の種類・木 (点群と航空写真の数値) と、道沿いの小物 ----------
+    detail_cover, detail_trees, detail_props = [], [], None
+    if zone_data:
+        import detail_ground
+        import detail_props as DP
+        all_rings = [[tuple(q) for q in b[0]] for b in buildings] + [[tuple(q) for q in d["outer"]] for d in detail_buildings if not d.get("part")]
+        for zone, dsm, ortho in zone_data:
+            cx, cz, r, route, w, _ = zone
+            xs = [cx - r, cx + r] + [q[0] for q in route]
+            zs = [cz - r, cz + r] + [q[1] for q in route]
+            box = (min(xs) - w, min(zs) - w, max(xs) + w, max(zs) + w)
+            cv, tr, st = detail_ground.run(box, dsm, ortho, dem, all_rings, out_roads, lambda x, z, zone=zone: detail_in(zone, x, z))
+            detail_cover.append(cv)
+            detail_trees += tr
+            wi = zone[5] / "walls_input.json"   # tools/detail_walls.py の入力 (作り込みの建物と、隠れの判定に使う箱・木)
+            near_b = [b for b in buildings if box[0] - 80 <= sum(q[0] for q in b[0]) / len(b[0]) <= box[2] + 80 and box[1] - 80 <= sum(q[1] for q in b[0]) / len(b[0]) <= box[3] + 80]
+            wi.write_text(json.dumps({"buildings": detail_buildings, "boxes": [{"id": f"bx{n}", "outer": b[0], "y": b[1], "h": b[2]} for n, b in enumerate(near_b)], "trees": tr}, separators=(",", ":")), encoding="utf-8")
+            print(f"  作り込みの地面: 升目 {st['cells']} (草 {st['n'][1]}・舗装 {st['n'][2]}・土 {st['n'][3]}・木の下 {st['n'][4]}・明るい舗装 {st['n'][5]})、点群の高さのずれ {st['bias']} m、木 {st['trees']} 本")
+        bl = [{"id": f"p{n}", "outer": r_, "y": 0, "h": 8} for n, r_ in enumerate(all_rings)]
+        detail_props = DP.build(out_roads, bl, [z[0] for z in zone_data], lambda x, z: dem(x, z) or 0.0, detail_in)
+        print("  作り込みの小物: " + "・".join(f"{k} {len(detail_props[k])}" for k in ("poles", "wires", "paint", "tomare", "guardRails", "vending", "mirrors")))
 
     # ---------- 木: 建物・線路・道路から離れた所に、9 m 四方に 1 本くらい (決まりで散らす) ----------
     bgrid = set()
@@ -1270,9 +1331,12 @@ def main(routes_only=None):
                 continue
             if lmarks and any(landmark_in(m, x, z, "clear_trees") for m in lmarks):
                 continue
+            if zone_data and any(detail_in(zd[0], x, z) for zd in zone_data):
+                continue   # 作り込みの範囲は点群の実際の木 (detail_trees)
             v = dem(x, z)
             trees.append([round(x, 1), round(v or 0, 1), round(z, 1), round(0.75 + (hsh % 53) / 53 * 0.6, 2)])
-    print(f"木: {len(trees)}")
+    trees += [t for t in detail_trees if not (lmarks and any(landmark_in(m, t[0], t[2], "clear_trees") for m in lmarks))]
+    print(f"木: {len(trees)} (作り込み {len(detail_trees)})")
 
     # ---------- トンネルの坑口: 地形がレールの下面より TUNNEL_D m 以上高くなる所 ----------
     portals = []
@@ -1334,7 +1398,7 @@ def main(routes_only=None):
 
     OUT.write_text(json.dumps({
         "source": "国土地理院ベクトルタイル・標高タイル、国土交通省 PLATEAU 横浜市 (2024)・鎌倉市 (2024)・川崎市 (2022)・東京都 23 区 (2020)",
-        "routes": out_routes, "stations": stations, "terrain": terrain, "coarse": coarse, "buildings": buildings, **({"detail_buildings": detail_buildings} if detail_buildings else {}),
+        "routes": out_routes, "stations": stations, "terrain": terrain, "coarse": coarse, "buildings": buildings, **({"detail_buildings": detail_buildings} if detail_buildings else {}), **({"detail_cover": detail_cover} if detail_cover else {}), **({"detail_props": detail_props} if detail_props else {}), **({"detail_bridges": detail_bridges} if detail_bridges else {}),
         "poles": poles, "roads": out_roads, **({"walks": out_walks} if out_walks else {}), "trees": trees, "portals": portals, **({"piers": piers} if piers else {}),
         **({"landmarks": lmarks} if lmarks else {}),
         **({"lines": {L["id"]: {k: L[k] for k in ("name", "band", "cars", "period", "phase", "dirs") if k in L} for L in cfg["lines"]}} if cfg.get("lines") else {}),
