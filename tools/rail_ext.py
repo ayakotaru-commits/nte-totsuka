@@ -1765,6 +1765,10 @@ def landmark_frames(lms):
                              "dy": round(h2[len(h2) // 2] - m["gy"], 2), "yaw": round(math.radians(e.get("yaw_deg", 0)) - m["yaw"], 4)}
         if ex:
             m["extras"] = ex
+        if "clear_oct" in lm:   # 本体の周りの石畳 (正八角形。apothem m) の中の木も除く (本体の向きの座標で判定。landmark_in)
+            m["clear_oct"] = lm["clear_oct"]
+        if "warp" in lm:   # ミニマップの★のワープ先 (本体の座標。t = 前へ、s = 左へ)。無ければ 前 16 m (大船観音)
+            m["warp"] = {"t": lm["warp"]["t"], "s": lm["warp"].get("s", 0)}
         out.append(m)
         print(f"  ランドマーク {m['name']}: x {m['x']}, z {m['z']}, 地面 {m['gy']} m, 向き {math.degrees(m['yaw']):.0f}°")
     return out
@@ -1864,8 +1868,14 @@ def zone_in_region(zone):
 
 
 def landmark_in(m, x, z, key):
-    """(x, z) がランドマークの範囲 (半径 m[key]) の中か"""
-    return math.hypot(x - m["x"], z - m["z"]) <= m[key]
+    """(x, z) がランドマークの範囲 (半径 m[key]) の中か。key が clear_trees のときは、正八角形 (apothem m["clear_oct"]。石畳) の中も"""
+    if math.hypot(x - m["x"], z - m["z"]) <= m[key]:
+        return True
+    if key == "clear_trees" and "clear_oct" in m:
+        dx, dz = x - m["x"], z - m["z"]
+        s, t = abs(math.cos(m["yaw"]) * dx - math.sin(m["yaw"]) * dz), abs(math.sin(m["yaw"]) * dx + math.cos(m["yaw"]) * dz)
+        return max(s, t, (s + t) / math.sqrt(2)) <= m["clear_oct"]
+    return False
 
 
 def site_in(f, x, z, key, pad=0.0):

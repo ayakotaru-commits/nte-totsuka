@@ -1,8 +1,8 @@
 // 日本武道館 (千代田区北の丸公園。地図の外のランドマーク。設定 data/rail_ext_config.json の landmarks → landmark.js の LOOKS)。
-// 座標は本体の向き: +z = 正面 (田安門・九段下の側)、+x = 左、原点 = 本体の中心、y = 足元の地面からの高さ。
+// 座標は本体の向き: +z = 正面 (北北西の入口。写真と航空写真で確認: 田安門の道・駐車場の側。牛ヶ淵のある東側は森の斜面)、+x = 左、原点 = 本体の中心、y = 足元の地面からの高さ。
 // 形 (PLATEAU の箱に正八角形を当てはめた寸法 + 公式の説明): 正八角形 (外壁の apothem 52.5 m)・全高 42 m (擬宝珠まで)。
 // 下: 白い柱の列とガラスの壁 → 上に向かって外へ開く白い壁 (窓の帯) → 軒 → 銀色の緩い屋根 (富士山の稜線のように、てっぺんほど急) → 金色の擬宝珠。
-// 付属: 正面の庇と階段・石畳の広場、本体の周りの石畳、田安門 (extras.gate。高麗門 + 渡櫓門を道筋に沿って簡略に置く)。
+// 付属: 正面の庇、本体の周りの石畳 (小舗石・鎖付きの支柱)、田安門 (extras.gate。高麗門 + 渡櫓門を道筋に沿って簡略に置く)。
 // 屋根・壁の色は航空写真と Mapillary の見た目から (銀 #c4cacd・白 #eceae3)。写真は貼らず、保存もしない。
 import * as THREE from 'three';
 import { canvasTexture } from './util.js';
@@ -124,8 +124,8 @@ export function budokan(world, lm) {
   // ---------- 正面 (+z): 庇・階段・看板 ----------
   const white = solid('#f1efe8', { emissive: '#3e3e3a' }), stoneM = solid('#b6b1a4', { roughness: 0.95 }), stoneD = solid('#8f8b80', { roughness: 0.95 });
   box(36, 1.0, 11, 0, 8.0, 54.2, white);                       // 庇 (t 48.7〜59.7)
-  for (let i = -2; i <= 2; i++) box(1.1, 6.7, 1.1, i * 7.5, 4.55, 58.4, white);   // 庇の柱
-  for (let i = 0; i < 4; i++) { const top = 0.9 - 0.3 * i; box(34, top + 1.5, 1.6, 0, (top - 1.5) / 2, 55.2 + 1.6 * i, stoneM); }   // 階段 (上面 y 0.9, 0.6, 0.3, 0)
+  for (let i = -2; i <= 2; i++) box(1.1, 7.5, 1.1, i * 7.5, 3.85, 58.4, white);   // 庇の柱 (石畳 y 0.1 から)
+  // 正面の階段は無い: 実物の正面は平らな石畳の広場。地面は正面の先で少し高くなる (DEM で +1〜2 m。植え込みの盛り土) ので、階段は埋まってしまう
   const doors = solid('#2e3d45', { roughness: 0.25, emissive: '#101a20' });
   box(30, 5.2, 0.4, 0, 3.8, 49.6, doors);                      // 入口のガラスの扉 (壁の前)
   {
@@ -138,17 +138,50 @@ export function budokan(world, lm) {
     sign.position.set(0, 13.4, 47.2 + ((13.4 - 10.7) / (16.6 - 10.7)) * 2.3 + 0.3); g.add(sign);   // 白い壁の傾き (apothem 47.2 → 49.5) に沿って壁の前に
     sign.rotation.x = Math.atan2(2.3, 5.9);   // 壁は上ほど外へ開くので、面は少し下を向く
   }
-  // ---------- 石畳 (本体の周りと正面の広場) ----------
+  // ---------- 石畳 (本体の周りの花崗岩の舗装) ----------
+  // 実物の周りは平らな石畳 (写真: 小舗石を敷いた広場、鎖付きの低い支柱)。地面は本体の南東側 (-s) で牛ヶ淵の斜面へ落ちる (DEM で最大 -19 m) ので、
+  // 石畳の下は 10 m の石垣にして、斜面の上で板が浮かないようにする (石垣の下は地面に隠れる)。正面の先の広場は無い (以前は斜面の上へ 27 m 張り出して浮いていた)
   {
-    const shape = new THREE.Shape(octXZ(63).map(([x, z]) => new THREE.Vector2(x, -z)));
+    const shape = new THREE.Shape(octXZ(59).map(([x, z]) => new THREE.Vector2(x, -z)));
     shape.holes.push(new THREE.Path(octXZ(53.5).map(([x, z]) => new THREE.Vector2(x, -z))));
-    const ring = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 2.0, bevelEnabled: false }), stoneM);
-    ring.rotation.x = -Math.PI / 2; ring.position.y = -1.9; ring.receiveShadow = true; g.add(ring);
-    box(75, 2.0, 27.5, -7.5, -0.9, 68.25, stoneM);                // 正面の広場 (s -45〜30、t 54.5〜82。この先は牛ヶ淵)
-    for (const sx of [-1, 1]) {                                  // 植え込み (広場の両脇、階段の左右)
-      box(14, 1.1, 2.4, sx * 29, 0.5, 58.0, solid('#3f5b34', { roughness: 1 }));
-      box(14, 0.3, 2.8, sx * 29, 0.1, 58.0, stoneD);
+    const ring = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 10.0, bevelEnabled: false }), stoneD);
+    ring.rotation.x = -Math.PI / 2; ring.position.y = -9.9; ring.receiveShadow = true; g.add(ring);
+    const sett = canvasTexture(256, 256, (c, w, h) => {   // 小舗石 (花崗岩の灰色の石を段違いに敷く)
+      c.fillStyle = '#9b978d'; c.fillRect(0, 0, w, h);
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) {
+        const v = ((i * 7 + j * 13) % 5) * 5;
+        c.fillStyle = `rgb(${176 + v},${172 + v},${163 + v})`;
+        c.fillRect(i * 64 + (j % 2) * 32 + 2, j * 32 + 2, 60, 28);
+      }
+    });
+    sett.wrapS = sett.wrapT = THREE.RepeatWrapping; // UV は 4 m で 1 枚 (下の格子で付ける)
+    // 石畳の上面: 1 m の格子 (外壁 apothem 59 の八角形の中・台座の外)。高さは正面 (t) が +方向で 0.12 → 1.32 m へなだらかに (t 25〜59)上がる。
+    // 地形 (DEM) が正面の先 (t 40〜100) で +0.3〜+2 m 高い (植え込みの盛り土) ので、平らだと草に埋まる。格子の外は 10 m の石垣 (stoneD) で受ける
+    const inOct = (s, t, a) => Math.max(Math.abs(s), Math.abs(t), (Math.abs(s) + Math.abs(t)) / Math.SQRT2) <= a;
+    const RISE = (t) => { const u = Math.min(1, Math.max(0, (t - 25) / 34)); return 0.12 + 1.2 * u * u * (3 - 2 * u); };
+    const pos = [], uv = [];
+    for (let i = -60; i < 60; i++) for (let j = -60; j < 60; j++) {
+      const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
+      if (!c.every(([a, b]) => inOct(a, b, 59)) || c.every(([a, b]) => inOct(a, b, 52))) continue;
+      for (const k of [0, 1, 2, 0, 2, 3]) { const [a, b] = c[k]; pos.push(a, RISE(b), b); uv.push(a / 4, b / 4); }
     }
+    const tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    tg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    tg.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
+    sett.repeat.set(1, 1);
+    const top = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ map: sett, roughness: 0.95, side: THREE.DoubleSide }));
+    top.receiveShadow = true; g.add(top);
+    // 鎖付きの低い支柱 (正面の庇の前。t 57、3 m おき)。鎖は支柱の間の細い帯
+    const N = 17, S0 = -24, DS = 3;
+    const post = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 0.95, 8), solid('#2b2d30', { roughness: 0.6 }), N);
+    const chain = new THREE.InstancedMesh(new THREE.BoxGeometry(DS, 0.04, 0.04), solid('#6d7075', { roughness: 0.5, metalness: 0.4 }), N - 1);
+    const m4 = new THREE.Matrix4();
+    for (let i = 0; i < N; i++) {
+      m4.makeTranslation(S0 + i * DS, RISE(57) + 0.5, 57); post.setMatrixAt(i, m4);
+      if (i < N - 1) { m4.makeTranslation(S0 + (i + 0.5) * DS, RISE(57) + 0.75, 57); chain.setMatrixAt(i, m4); }
+    }
+    post.castShadow = true; g.add(post); g.add(chain);
   }
 
   // ---------- 田安門 (extras.gate: 道筋に沿って、高麗門 → 渡櫓門。実際は枡形で曲がるが、道筋の上に簡略に置く) ----------
@@ -189,12 +222,9 @@ export function budokan(world, lm) {
   };
   const gy = lm.gy;
   const col = { poly: [], line: [], circle: [] };
-  col.poly.push([octXZ(63).map(([x, z]) => W(x, z)), gy - 5, gy + 0.1]);                     // 本体の周りの石畳 (地形の区間より先に立てる)
-  col.poly.push([[[-45, 54.5], [30, 54.5], [30, 82], [-45, 82]].map(([a, b]) => W(a, b)), gy - 5, gy + 0.1]);   // 正面の広場
+  col.poly.push([octXZ(59).map(([x, z]) => W(x, z)), gy - 5, gy + 0.1]);                     // 本体の周りの石畳 (地形の区間より先に立てる)
   col.poly.push([octXZ(53.6).map(([x, z]) => W(x, z)), gy - 5, gy + 1.2]);                   // 台座
   col.poly.push([octXZ(49.5).map(([x, z]) => W(x, z)), gy - 5, gy + 44]);                    // 本体 (ガラスの壁より内側。庇の下は通れる)
-  for (let i = 0; i < 4; i++) col.poly.push([rect(0, 55.2 + 1.6 * i, 34, 1.6), gy - 5, gy + 0.9 - 0.3 * i]);   // 階段 (1 段ずつ上れる)
-  for (const sx of [-1, 1]) col.poly.push([rect(sx * 29, 58.0, 14, 2.4), gy - 5, gy + 1.6]);  // 植え込み
   if (ex) {
     const gs = Math.sin(ex.yaw), gc = Math.cos(ex.yaw), gb = gy + ex.dy;
     const G = (ls, lt) => W(ex.s + gc * ls + gs * lt, ex.t - gs * ls + gc * lt);

@@ -22,13 +22,15 @@ const VIEWS = [
   { name: 'k6_back', at: [0, -25], look: [0, 1], pitch: 0.2, dist: 18 },
 ];
 
-// 日本武道館 (本体の中心が原点。+t = 正面。田安門は extras.gate の位置)
+// 日本武道館 (本体の中心が原点。+t = 正面 = 北北西の入口。田安門は extras.gate の位置 (s -24, t 130))
 const VIEWS_BUDOKAN = [
   { name: 'b1_front', at: [0, 85], look: [0, -1], pitch: 0.1, dist: 30 },
   { name: 'b2_aerial', at: [0, 140], look: [0, -1], pitch: 0.45, dist: 120 },
   { name: 'b3_side', at: [110, 20], look: [-1, 0], pitch: 0.08, dist: 40 },
   { name: 'b4_porch', at: [0, 70], look: [0, -1], pitch: -0.02, dist: 14 },
-  { name: 'b5_gate', at: [129.9, 8], look: [0, 1], pitch: 0.12, dist: 16 },
+  { name: 'b5_gate', at: [-24, 100], look: [0, 1], pitch: 0.12, dist: 16 },
+  { name: 'b6_east', at: [-70, 0], look: [1, 0], pitch: 0.12, dist: 40 },   // 牛ヶ淵の側の斜面から (石畳の下の石垣・浮いていないか)
+  { name: 'b7_warp', at: [26, 54], look: [-0.43, -0.9], pitch: 0.08, dist: 14 },   // ミニマップの★のワープ先
 ];
 
 (async () => {

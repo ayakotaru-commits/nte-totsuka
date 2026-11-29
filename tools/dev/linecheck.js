@@ -233,7 +233,7 @@ function terrain() {
     const after = await page.evaluate(() => { const pl = window.__ride.onPlatform(); return pl && pl.name + '|' + pl.sub + ' ' + pl.routes.map((x) => x.r.line).join(','); });
     check(`のりかえで${S0}の別の線のホームへ`, after && after.startsWith(S0 + '|') && /tokaido|yamanote|inokashira/.test(after), after);   // 東京は東海道線、渋谷は山手線 ⇄ 井の頭線 (往復は inocheck.js)
   } else console.log('のりかえ: なし');
-  // 9. 地上の出口 (設定の exits。地図の印を選ぶと地上に立つ。九段下の 2 番出口・日本武道館の前)
+  // 9. 地上の出口 (設定の exits。地図の印を選ぶと地上に立つ。九段下の 2 番出口。日本武道館の前は landmarks の★)
   let exN = 0;
   for (const cs of CFGL.stations) for (const ex of cs.exits || []) {
     exN++;
