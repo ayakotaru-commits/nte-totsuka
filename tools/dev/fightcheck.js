@@ -111,8 +111,10 @@ const ok = (c, msg) => { console.log((c ? 'OK  ' : 'NG  ') + msg); if (!c) fails
     await page.keyboard.down('ArrowUp'); await page.waitForTimeout(150);
     ok(await page.evaluate(() => window.__fight.game.fighters[0].y > 20), '↑ でジャンプする');
     await page.keyboard.up('ArrowUp'); await page.waitForTimeout(900);
-    await page.keyboard.press('j'); await page.waitForTimeout(60);
-    ok(await page.evaluate(() => window.__fight.game.fighters[0].st === 'attack'), 'J で弱パンチが出る');
+    await page.keyboard.down('j'); await page.waitForTimeout(120);   // 描画が遅い (ソフトウェア) と 1 コマ 0.3 秒以上かかり、押してすぐ離すと読まれない。少し押し続ける
+    const punched = await page.evaluate(() => window.__fight.game.fighters[0].st === 'attack' || window.__fight.game.fighters[0].move === 'lp');
+    await page.keyboard.up('j');
+    ok(punched, 'J で弱パンチが出る');
     await page.waitForTimeout(400);
     // 波動拳: ↓ → ↘ ... 疑似キー
     let fired = false;
