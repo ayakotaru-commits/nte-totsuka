@@ -32,10 +32,10 @@ def build(roads, buildings, zones, H, in_zone, walk_w=2.0, walk_min=5.5):
     world = BP.World(buildings)
     col = BP.Colliders()
     big = 1e7
-    p = BP.build_street_props({"roads": city_roads, "sites": []}, world, H, 0.0, 0.0, big, col)
-
     def ok(x, z):
         return any(in_zone(zn, x, z) for zn in zones)
+
+    p = BP.build_street_props({"roads": city_roads, "sites": []}, world, H, 0.0, 0.0, big, col, mirror_ok=ok)   # カーブミラーの上限 150 は範囲の中だけで数える (#145)
 
     out = {
         "poles": [q for q in p["poles"] if ok(q["x"], q["z"])],

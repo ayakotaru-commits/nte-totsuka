@@ -287,7 +287,7 @@ class Colliders:
 # =====================================================================
 # 1. 路上の小物: 電柱・電線・街灯・路面標示・ガードパイプ・自販機・カーブミラー (旧 detail/props.js)
 # =====================================================================
-def build_street_props(city, world, H, cx, cz, R, col):
+def build_street_props(city, world, H, cx, cz, R, col, mirror_ok=None):
     inR = lambda x, z, m=0: (x - cx) ** 2 + (z - cz) ** 2 <= (R + m) ** 2
     roads = [r for r in city["roads"] if any(inR(p[0], p[1], 40) for p in r["pts"])]
     nodes = [n for n in intersections(roads) if inR(n["x"], n["z"])]
@@ -482,6 +482,8 @@ def build_street_props(city, world, H, cx, cz, R, col):
     for n in nodes:
         if len(mirrors) >= 150 or any(rank(a["road"]["kind"]) > 1 for a in n["arms"]):
             continue
+        if mirror_ok is not None and not mirror_ok(n["x"], n["z"]):
+            continue   # 作り込みの範囲 (detail_props.py) では、上限 150 を範囲の中だけで数える (範囲の外の道の数に左右されない)
         a, b = n["arms"][0], n["arms"][1]
         bx, bz = a["dir"][0] + b["dir"][0], a["dir"][1] + b["dir"][1]
         L = math.hypot(bx, bz)
