@@ -297,7 +297,7 @@ async function main() {
     // 洋服屋の入口 (data/shops.json。紫の「服」。印を選んでワープすると、入口の少し手前に立つ。warpTo)。モディの 2 つ目以降は、縮小したときは出さない
     ...shopPlaces.flatMap((pl, i) => pl.entrances.filter((e) => e.name).map((e, j) => ({ name: e.name, x: e.x, z: e.z, color: '#9b59d0', glyph: '服', minScale: j ? 1.2 : 0, active: () => false, shopEntrance: e }))),
     // 延ばした先の駅 (rail_ext.json の stations)。印を選んでワープすると、その駅のホームの上に立つ (warpTo)。駅舎のある駅 (舞浜) は北口の広場の印も
-    ...ride.stationSpots().map((q) => ({ name: q.label || `${q.name}駅（${q.sub ? q.sub + 'ホーム' : 'ホーム'}）`, x: q.x, z: q.z, color: '#1f5fae', glyph: '電', active: () => false })),
+    ...ride.stationSpots().map((q) => ({ name: q.label || `${q.name}駅（${q.sub ? q.sub + 'ホーム' : 'ホーム'}）`, x: q.x, z: q.z, color: q.color || '#1f5fae', glyph: q.glyph || '電', active: () => false })),
   ].filter((e) => !e.off);
   minimap.events = bigmap.events = EVENTS;
   // 足元の光の輪 (spotring.js): 立つと始まる・入れる場所を、地面の輪で知らせる。イベントは反応する区域そのものを縁取る。洋服屋の入口は下の ShopEntrances

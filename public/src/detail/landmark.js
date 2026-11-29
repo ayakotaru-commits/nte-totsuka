@@ -101,6 +101,7 @@ function kannon(world, lm) {
   const rect = (cx, cz, w, d) => [W(cx - w / 2, cz - d / 2), W(cx + w / 2, cz - d / 2), W(cx + w / 2, cz + d / 2), W(cx - w / 2, cz + d / 2)];
   const gy = lm.gy;
   const col = { poly: [], line: [], circle: [] };
+  col.poly.push([rect(0, 10, 34, 22), gy - 5, gy + 0.12]);   // 前の石畳 (広場。見た目の石畳と同じ大きさ。地形の区間が読み込まれる前にワープしても、ここに立てる)
   col.poly.push([rect(0, 1.5, 19, 12), gy - 5, gy + 0.9]);
   col.poly.push([rect(0, 0.9, 16.4, 10), gy - 5, gy + BASE_H]);
   col.poly.push([ring(0, 0, 7.2, 4.7).map(([a, b]) => W(a, b)), gy + BASE_H, gy + BASE_H + KANNON_H]);   // 像の本体 (肩の幅で。頭の上は届かないので同じ輪)

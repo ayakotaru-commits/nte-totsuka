@@ -56,6 +56,12 @@ export class Ride {
     ]);
     // 地下の駅から地上へ出る所 (設定の exits。九段下の 2 番出口・日本武道館の前など) のワープ先
     this.exitSpots = ((ext && ext.stations) || []).flatMap((st) => (st.exits || []).map((e) => ({ name: st.name, label: e.label, x: e.x, y: e.y, z: e.z, face: e.face })));
+    // 地図の外のランドマーク (index.json の landmarks。大船観音) のワープ先: 像の前の石畳 (像の前 16 m) に、像の方を向いて立つ。
+    // 印は金色の「★」(main.js の印の一覧は stationSpots を使うので、ここに足せば地図に出てワープできる)
+    this.landmarkSpots = ((ext && ext.landmarks) || []).map((lm) => {
+      const sn = Math.sin(lm.yaw), cs = Math.cos(lm.yaw), D = 16;
+      return { name: lm.name, label: lm.name, x: lm.x + sn * D, y: lm.gy + 0.12, z: lm.z + cs * D, face: lm.yaw + Math.PI, color: '#c0841a', glyph: '★' };
+    });
     const P = new THREE.Vector3();
     for (const r of trains.R) {
       r.stops.forEach((st, si) => {
@@ -212,7 +218,7 @@ export class Ride {
       out.push({ name: pl.name, sub: pl.sub, x: (pf.left[k][0] + pf.right[k][0]) / 2, y: pf.y[k], z: (pf.left[k][1] + pf.right[k][1]) / 2,
         face: Math.atan2(pf.left[k + 1][0] - pf.left[k][0], pf.left[k + 1][1] - pf.left[k][1]) });
     }
-    return out.concat(this.siteSpots || [], this.exitSpots || []);
+    return out.concat(this.siteSpots || [], this.exitSpots || [], this.landmarkSpots || []);
   }
 
   // (x, z) があるホーム (無ければ null)
