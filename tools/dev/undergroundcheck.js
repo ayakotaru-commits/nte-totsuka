@@ -77,7 +77,11 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
   const near = (a, b, e = 0.3) => Math.abs(a - b) < e;
   const [hs0, hs1, ht0, ht1] = site.hall, [psTop, ptc] = site.pstair, [esc, ew, etTop] = site.estair, [gs, gt0, gt1] = site.gate, [kt0, kt1] = site.kiosk;
   const gm = (gt0 + gt1) / 2;
-  await page.evaluate(([s, t, y]) => window.__put(s, t, y), [-45, ptc, PY]);
+  // ホームの上面の高さ (ホームは坂。s での補間)
+  const stObj = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'data', 'rail_ext', 'index.json'))).stations.find((q) => q.name === stationName), pfd = stObj.platforms[0];
+  const pts = pfd.left.map((l, k) => [((l[0] + pfd.right[k][0]) / 2 - f.cx) * f.sx + ((l[1] + pfd.right[k][1]) / 2 - f.cz) * f.sz, pfd.y[k]]).sort((a, b) => a[0] - b[0]);
+  const platY = (s) => { for (let k = 0; k + 1 < pts.length; k++) if (s <= pts[k + 1][0]) return pts[k][1] + (pts[k + 1][1] - pts[k][1]) * (s - pts[k][0]) / (pts[k + 1][0] - pts[k][0]); return pts[pts.length - 1][1]; };
+  await page.evaluate(([s, t, y]) => window.__put(s, t, y), [-45, ptc, platY(-45)]);
   await frames(2); await extIdle();
   // 1. ホーム → 階段 → 広間 → 改札機の間 → 出口の階段 → 地上
   const up = await page.evaluate((a) => window.__walk(a, { maxT: 30 }), [
@@ -95,7 +99,7 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
     [esc, etTop - 2], [esc, 8], [esc, 2], [esc, -1], [gs + 1, gm], [gs - 1, gm], [psTop + 1, ptc], [-20, ptc], [-30, ptc], [-40, ptc]]);
   const d = dn.out || [];
   check('地上から階段を下りて改札階に着く', d[3] && d[3].ok && near(d[3].y, F), d[3]);
-  check('広間から階段を下りてホームに着く', d[9] && d[9].ok && near(d[9].y, PY), d[9]);
+  check('広間から階段を下りてホームに着く', d[9] && d[9].ok && near(d[9].y, platY(-40), 0.5), d[9]);
   check('ホームにいる (ride の onPlatform)', await page.evaluate(() => !!window.__ride.onPlatform()));
   check('NaN なし (戻り)', !dn.nan);
   // 3. 止まる所 (歩きで)

@@ -67,10 +67,25 @@ export function siteCut(st) {
 }
 
 // 地下駅 (kind: underground) の箱の天井の穴 (ホームからの階段が天井を抜ける所): [{ s0, s1, t0, t1 }]
+// ホームの上面の高さ (駅の向きの s で。ホームは坂になっている: 九段下は東の端と西の端で 6 m 違う)
+function platY(st, f, s) {
+  const pf = st.platforms[0], pts = pf.left.map((l, k) => [((l[0] + pf.right[k][0]) / 2 - f.cx) * f.sx + ((l[1] + pf.right[k][1]) / 2 - f.cz) * f.sz, pf.y[k]]);
+  if (pts[0][0] > pts[pts.length - 1][0]) pts.reverse();
+  if (s <= pts[0][0]) return pts[0][1];
+  for (let k = 0; k + 1 < pts.length; k++) if (s <= pts[k + 1][0]) return pts[k][1] + (pts[k + 1][1] - pts[k][1]) * (s - pts[k][0]) / (pts[k + 1][0] - pts[k][0]);
+  return pts[pts.length - 1][1];
+}
+// ホームからの階段 (上 = 改札階 F、下 = ホーム yB。長さ L)
+function pstairPlan(st, f) {
+  const F = f.gy - st.site.cdepth, sTop = st.site.pstair[0];
+  let L = stairPlan(F, f.py).L, yB = f.py;
+  for (let i = 0; i < 4; i++) { yB = platY(st, f, sTop - L); L = stairPlan(F, yB).L; }
+  return { F, yB, L };
+}
 export function siteCeilHoles(st) {
   const f = st.site && st.site.frame;
   if (!f || st.site.kind !== 'underground') return [];
-  const [sTop, tc, w] = st.site.pstair, pl = stairPlan(f.gy - st.site.cdepth, f.py);   // 上 = 改札階、下 = ホーム
+  const [sTop, tc, w] = st.site.pstair, pl = pstairPlan(st, f);
   return [{ s0: sTop - pl.L, s1: sTop + 0.2, t0: tc - w / 2 - 0.3, t1: tc + w / 2 + 0.3 }];
 }
 export function siteCeilCut(st) {
@@ -952,7 +967,8 @@ function buildUndergroundSite(st, world) {
   };
 
   // ---- ホームからの階段 (広間の西端 -s の向きへ下りる。ホームの上面 PY まで) ----
-  const pf = flight('s', psTop, -1, ptc, pw, F, PY, COL.tileD, null);
+  const YB = pstairPlan(st, site.frame).yB;
+  const pf = flight('s', psTop, -1, ptc, pw, F, YB, COL.tileD, null);
   // ---- 広間 (ホームの箱の上): 床・天井・壁・柱・改札 ----
   const SLAB = F - 1.4, CEILH = F + HALLH;
   box(S, hs0, hs1, ht0, ht1, SLAB, F, CONC, 'u'); col.poly.push([ring(hs0, hs1, ht0, ht1), SLAB, F]);
