@@ -51,7 +51,7 @@ export class Ride {
     for (const st of (ext && ext.stations) || []) for (const pf of st.platforms || [st.platform]) this.plats.push(mkPlat(pf, st.name, st.lineName || ''));   // 駅ごとに複数のホーム (横浜など)
     // 駅舎と駅前のある駅 (舞浜) の、北口の広場のワープ先 (stationSpots)
     this.siteSpots = ((ext && ext.stations) || []).filter((st) => st.site).flatMap((st) => [
-      { name: st.name, label: `${st.name}駅（北口）`, ...siteSpot(st) },
+      { name: st.name, label: `${st.name}駅（${st.site.kind === 'bridge' ? '西口' : '北口'}）`, ...siteSpot(st) },
       ...(st.site.south ? [{ name: st.name, label: `${st.name}駅（南口）`, ...siteSpotSouth(st) }] : []),
     ]);
     // 地下の駅から地上へ出る所 (設定の exits。九段下の 2 番出口・日本武道館の前など) のワープ先

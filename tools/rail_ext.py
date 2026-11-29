@@ -1527,6 +1527,11 @@ def site_frames(stations):
                     for s in range(int(s0), int(s1) + 1, 5) for t in range(int(t0), int(t1) + 1, 5))
         f["gy"] = round(hs[len(hs) // 2], 2)
         f["py"] = pf["y"][len(pf["y"]) // 2]
+        if site.get("kind") == "bridge":   # 橋上駅舎 (大船): 西口の階段の下 (apron) の地面の高さ gw
+            a0, a1, b0, b1 = site["apron"]
+            gws = sorted(dem0(cx + sx * s + f["nx"] * t, cz + sz * s + f["nz"] * t)
+                         for s in (a0, (a0 + a1) / 2, a1) for t in (b0, (b0 + b1) / 2, b1))
+            f["gw"] = round(gws[len(gws) // 2], 2)
         site["frame"] = f
         f["rects"] = {k: site[k] for k in ("clear", "clear2", "under") if k in site}
         out.append(f)
