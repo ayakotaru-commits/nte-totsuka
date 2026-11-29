@@ -199,7 +199,7 @@ async function main() {
     const sp = ride ? ride.stationSpots().find((q) => Math.hypot(q.x - x, q.z - z) < 3) : null;
     if (sp) { ride.place(sp.x, sp.y, sp.z, sp.face); toggleMap(); return; }
     // 日本武道館 格闘大会の印を選んだとき: 入口の前 (地図の外。電車の延長で読み込む範囲) へ。高さはランドマークの足元に合わせる
-    if (fight.site && Math.hypot(fight.site.center[0] - x, fight.site.center[1] - z) < 3 && ride) { const w = fight.site.warp; ride.place(w.x, w.y, w.z, w.face); toggleMap(); return; }
+    if (fight.site && Math.hypot(fight.site.center[0] - x, fight.site.center[1] - z) < 3 && ride) { const w = fight.site.warp; ride.place(w.x, w.y, w.z, w.face); player.pos.y = Math.max(player.pos.y, w.y + 3); toggleMap(); return; }   // 正面は地面が +1〜2 m 高く、地形が読めるまでは地面が無い。仮の高さから降りる (落ちっぱなしにならない)
     // 千葉ドリームランドの印を選んだとき: 園内の道の上の決まった点へ (遠くから跳ぶと園内がまだ読み込まれていないので、建物の中に出ないよう、道の点にしてある。tools/park_crowd.py)
     const ps = parkSpots.find((q) => Math.hypot(q.x - x, q.z - z) < 3);
     if (ps) {
@@ -286,7 +286,7 @@ async function main() {
   window.__arcade = arcade; // 確認用 (tools/dev/arcadecheck.js)
 
   // イベント「日本武道館 格闘大会」(日本武道館の正面の入口。fight/event.js)。2D の対戦格闘。?nofight で無効、?fight で開いてすぐ始める、?fight=auto で自動で戦う (確認用)、?fight=ask で入口に立つだけ
-  const fight = new Fight({ player, status: stats, ext, onClose: () => { if (!TOUCH) lock(); } });
+  const fight = new Fight({ player, status: stats, ext, wardrobe, hairStyle, onClose: () => { if (!TOUCH) lock(); } });
   if (Q.has('nofight') || (Q.has('shot') && !Q.has('fight'))) fight.disabled = true;
   if (Q.has('fight')) { fight.autoOpen = Q.get('fight') !== 'ask'; fight.autoPlay = Q.get('fight') === 'auto'; }
   window.__fight = fight; // 確認用 (tools/dev/fightcheck.js)

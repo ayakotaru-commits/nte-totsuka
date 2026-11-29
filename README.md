@@ -34,6 +34,7 @@
 - 「神社の社殿（八坂神社。tools/shrine.py・public/src/shrine.js）」→ `docs/readme/events.md`
 - 「イベント「リズム地獄(八坂神社)」（旧称: お札まき 合いの手。public/src/rhythm/）」→ `docs/readme/events.md`
 - 「イベント「プロジェクトセマイ ワンルームステージ！」（旧称: ゲームセンター リズムステージ。public/src/arcade/・public/arcade/・tools/music/）」→ `docs/readme/events.md`
+- 「イベント「日本武道館 格闘大会」（public/src/fight/）」→ `docs/readme/events.md`
 - 「イベントの場所の印（public/src/eventmarks.js）」→ `docs/readme/events.md`
 - 「マルチプレイ（public/src/net/・server/）」→ `docs/readme/people.md`
 - 「キャラクター（public/src/character.js）」→ `docs/readme/people.md`

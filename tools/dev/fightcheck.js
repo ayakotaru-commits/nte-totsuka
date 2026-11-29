@@ -67,10 +67,12 @@ const ok = (c, msg) => { console.log((c ? 'OK  ' : 'NG  ') + msg); if (!c) fails
     if (!ev) { console.log('印が無いので中止'); process.exit(1); }
     await page.evaluate(([x, z]) => window.__g.warpTo(x, z), [ev.x, ev.z]);
     await settle(page);
+    // warpTo は地図を開閉 (toggleMap) する。地図から選んだのではないここでは開いたままになるので、閉じる (開いたままだと街の更新が止まり、入口で聞かれない)
+    await page.keyboard.press('Escape'); await frames(page, 5);
     const wp = await page.evaluate(() => ({ x: window.__g.player.pos.x, y: window.__g.player.pos.y, z: window.__g.player.pos.z, s: window.__fight.site }));
     const inZone = await page.evaluate(() => { const p = window.__g.player.pos, z = window.__fight.site.zone; let c = false; for (let i = 0, j = 3; i < 4; j = i++) { const [xi, zi] = z[i], [xj, zj] = z[j]; if ((zi > p.z) !== (zj > p.z) && p.x < (xj - xi) * (p.z - zi) / (zj - zi) + xi) c = !c; } return c; });
     ok(!inZone, 'ワープ先は入口の区域の外 (すぐには聞かれない): 区域の中心から ' + Math.hypot(wp.x - wp.s.center[0], wp.z - wp.s.center[1]).toFixed(1) + ' m');
-    ok(Math.abs(wp.y - wp.s.gy) < 1.5, `高さが武道館の足元あたり (y ${wp.y.toFixed(2)} / gy ${wp.s.gy})`);
+    ok(wp.y > wp.s.gy - 1.5 && wp.y < wp.s.gy + 5, `高さが武道館の足元あたり (地形が読めるまでは仮の高さ gy+3 から降りる。y ${wp.y.toFixed(2)} / gy ${wp.s.gy})`);   // 確認の画面は操作が止まっているので降りない。虚空 (-199) に落ちていなければよい
     ok((await st(page)) === 'idle', 'まだ idle');
     await shot(page, '1_warp');
     await gotoZone(page);   // 入口に立つ

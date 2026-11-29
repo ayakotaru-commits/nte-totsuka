@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>fight 3D view (確認用)</title>
+<!-- 格闘ゲームの 3D キャラ (public/src/fight/fighter3d.js) だけを、街を読み込まずに確認するページ。tools/dev/fight3dshot.js が撮る (public/ を根として配信する)
+     scene = poses (技ごとの姿勢を並べる) / fight (CPU どうしで frames コマ進めた画面全体)、opp = 相手 0〜2、frames、seed、moves (scene=fight で自分が出す技。例 hado,sho,hp)、body = 自分の体 (female / male。試し用) -->
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%}</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.3.3/lib/three-vrm.module.min.js" } }
+</script>
+<canvas id="c"></canvas>
+<script type="module">
+import { Game, Brain, MOVES } from '/src/fight/game.js';
+import { Stage, LOOKS } from '/src/fight/draw.js';
+import { OPPONENTS } from '/src/fight/event.js';
+import { Fighters3D } from '/src/fight/fighter3d.js';
+import { loadWardrobe } from '/src/wardrobe.js';
+import { loadHairStyle } from '/src/hairstyle.js';
+const Q = new URLSearchParams(location.search);
+const scene = Q.get('scene') || 'fight', opp = OPPONENTS[+(Q.get('opp') || 0)], frames = +(Q.get('frames') || 200);
+const seeded = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+const wardrobe = await loadWardrobe(), hairStyle = await loadHairStyle();
+if (Q.get('body')) { hairStyle.body = Q.get('body'); wardrobe.setBody(hairStyle.body, false); }
+if (Q.get('outfit')) for (const id of Q.get('outfit').split(',')) { wardrobe.owned.add(id); wardrobe.equip(id, false); }
+const f3d = new Fighters3D({ wardrobe, hairStyle });
+await f3d.loading;
+await f3d.dressOpponent(opp.v3);
+await new Promise((r) => setTimeout(r, 300));
+const st = new Stage(document.getElementById('c'));
+st.f3d = f3d; st.resize(); st.setNames('あなた', opp.name);
+const looks = [LOOKS.player, opp.look];
+if (!f3d.ready) console.log('ERR 3D が使えない: failed=' + f3d.failed);
+if (scene === 'poses') {
+  const names = ['stand', 'walk', 'crouch', 'block', 'jump', 'hit', 'fall', 'down', 'win', ...Object.keys(MOVES)];
+  const c = st.c; st.resize();
+  c.setTransform(st.dpr, 0, 0, st.dpr, 0, 0); c.fillStyle = '#2a2d44'; c.fillRect(0, 0, st.w, st.h);
+  const cols = 5, rows = Math.ceil(names.length / cols), cw = st.w / cols, ch = st.h / rows;
+  const g = new Game();
+  names.forEach((n, i) => {
+    const f = g.fighters[0]; f.reset(0, 1); f.air = false; f.x = 480; f.y = 0;
+    if (n in MOVES) { f.st = 'attack'; f.move = n; f.t = MOVES[n].su + 1; f.crouch = !!MOVES[n].crouch; f.air = !!MOVES[n].air || n === 'sho'; f.y = f.air ? 40 : 0; }
+    else if (n === 'crouch') f.crouch = true; else if (n === 'block') f.block = true; else if (n === 'jump') { f.air = true; f.y = 40; f.st = 'jump'; }
+    else if (n === 'hit') { f.st = 'hit'; f.stun = 10; } else if (n === 'fall') { f.st = 'hit'; f.air = true; f.y = 60; f.t = 12; } else if (n === 'down') { f.st = 'down'; f.t = 20; f.kdT = 30; }
+    else if (n === 'win') f.winPose = true; else if (n === 'walk') { f.st = 'walk'; f.vx = 230; }
+    g.fighters[1].x = -900;
+    for (let k = 0; k < 8; k++) f3d.render(g, 1 + k * 0.02 + i * 10);   // 姿勢が落ち着くまで数コマ
+    const spr = f3d.render(g, 2 + i * 10), sx = spr.width / 960, sy = spr.height / 540;
+    const w = 300, h = 300, x0 = 330, y0 = 470 - 250;
+    c.drawImage(spr, x0 * sx, y0 * sy, w * sx, h * sy, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch);
+    c.fillStyle = '#fff'; c.font = '14px sans-serif'; c.textAlign = 'center'; c.fillText(n, (i % cols) * cw + cw / 2, Math.floor(i / cols) * ch + 16);
+  });
+} else {
+  const rng = seeded(+(Q.get('seed') || 7));
+  const g = new Game({ rng, p2: { name: opp.name, hp: opp.hp } });
+  const b0 = new Brain(g, 0, 3, rng), b1 = new Brain(g, 1, opp.level, rng);
+  const script = (Q.get('moves') || '').split(',').filter(Boolean);
+  let si = 0;
+  for (let i = 0; i < frames; i++) {
+    const a = b0.tick();
+    if (script.length && g.phase === 'fight' && g.fighters[0].st !== 'attack' && i % 40 === 0) { const mv = script[si++ % script.length]; a[mv] = 1; }
+    g.step([a, b1.tick()]);
+    if (i % 2 === 0) f3d.render(g, i / 60);
+  }
+  st.frame(g, looks, frames / 60, {});
+}
+window.__done = true;
+</script>

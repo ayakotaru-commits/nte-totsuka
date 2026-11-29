@@ -501,6 +501,7 @@ export function makeCharacter(opt = {}) {
     if (act.type === 'atk') return atkPose(act);
     if (act.type === 'hurt' || act.type === 'down') return hitPose(act);
     if (act.type === 'door') return doorPose(act, G);
+    if (act.type === 'fight') return fightPose(act);
     if (act.type === 'fan' || act.type === 'cheer') return festPose(act, G);
     if (act.type === 'roll') { // 前転: データの骨の向きと、腰の高さ・左右のずれ (前後はキャラごと動く)
       const m = sampleMotion('ual_roll', act.t, st.mo || (st.mo = {}));
@@ -628,6 +629,23 @@ export function makeCharacter(opt = {}) {
     return X;
   }
   // 攻撃を受けたとき (act = { type: 'hurt' | 'down', s: 0〜1 })。hurt = のけぞる、down = 膝をついてうなだれる (倒された)
+  // 格闘ゲーム (fight/fighter3d.js)。2D の姿勢の表 (fight/draw.js の POSES。角度はラジアン、真下 = 0、前へ振るほど +) をそのまま骨の角度に写す。
+  //   act = { type: 'fight', p: 2D の姿勢 (lean head aF eF aB eB lF kF lB kB rot)、near: 手前に見える側 ('L' | 'R')、hip: 腰の高さ (m。null = 脚から決める) }
+  //   F = 手前の腕・脚 (near 側)、B = 奥。体の向き (横向き) はキャラの root.rotation.y で決める
+  function fightPose(act) {
+    const p = act.p, X = pose(), nr = act.near === 'L' ? 'L' : 'R', fr = nr === 'L' ? 'R' : 'L';
+    const sd = (n) => (n === 'L' ? 1 : -1);
+    X.spine[0] = p.lean * 0.5; X.chest[0] = p.lean * 0.5; X.neck[0] = p.head * 0.4; X.head[0] = p.head * 0.6 + p.lean * 0.1;
+    X.hips[0] = -p.rot;
+    const arm = (n, a, e) => { X['sh' + n] = [-a, 0, sd(n) * 0.1]; X['el' + n] = [-e, 0, 0]; X['ha' + n] = [0, 0, sd(n) * 0.2]; };
+    const leg = (n, l, k) => {
+      X['th' + n] = [-l, 0, sd(n) * 0.04]; X['kn' + n] = [Math.max(0.02, -k), 0, 0];
+      X['ft' + n] = [(l + k) * (1 - 0.65 * sstep(0.7, 1.2, l)), 0, 0]; // 高く上げた脚は、足先を立てる
+    };
+    arm(nr, p.aF, p.eF); arm(fr, p.aB, p.eB); leg(nr, p.lF, p.kF); leg(fr, p.lB, p.kB);
+    if (act.hip != null) { st.hipAbs = true; st.hipOff = [0, act.hip / (IDLE_EXT + HIP_DROP) - 1, 0]; }
+    return X;
+  }
   function hitPose(act) {
     const X = pose(), s = act.s;
     const leg = (th, kn, ft, h, k, side) => { X[th] = [-h, 0, side * 0.04]; X[kn] = [k, 0, 0]; X[ft] = [h - k, 0, 0]; };
@@ -1090,5 +1108,5 @@ export function makeCharacter(opt = {}) {
     for (const m of [...Object.values(M), outlineMat, ...bladeMats]) m.dispose();
     gm.dispose();
   };
-  return { root, update, ready, bones: BONE, dispose, setLegend, setTrailTint, setOutfits, setHair, setHairColor, setEyeColor, setSkinColor, setFace, setHeight, setBody };
+  return { root, update, ready, bones: BONE, dispose, setLegend, setTrailTint, setOutfits, setHair, setHairColor, setEyeColor, setSkinColor, setFace, setHeight, setBody, standHip: IDLE_EXT + HIP_DROP };
 }

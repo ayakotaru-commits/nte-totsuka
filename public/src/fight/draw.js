@@ -108,6 +108,8 @@ function skeleton(p, scale) {
   return out;
 }
 
+// 足元の影 (3D のキャラのときも、これを先に描く)
+function drawShadow(c, f) { c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(f.x, GROUND + 6, 46 * (1 - Math.min(0.5, f.y / 500)), 9, 0, 0, TAU); c.fill(); }
 // 1 人を描く (確認用に drawOne としても公開)
 export const drawOne = (c, f, look, time) => drawFighter(c, f, look, time);
 function drawFighter(c, f, look, time) {
@@ -124,8 +126,7 @@ function drawFighter(c, f, look, time) {
   const dot = (q, r, col) => { const [a, b] = P(q); c.fillStyle = '#14141c'; c.beginPath(); c.arc(a, b, r + 2.5, 0, TAU); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(a, b, r, 0, TAU); c.fill(); };
   const flash = f.flash > 0 && (f.flash & 2);
   const col = (k) => (flash ? '#ffffff' : look[k]);
-  // 影
-  c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(x0, GROUND + 6, 46 * (1 - Math.min(0.5, f.y / 500)), 9, 0, 0, TAU); c.fill();
+  drawShadow(c, f);
   const W_LEG = 17 * S, W_ARM = 12 * S, W_TOR = 30 * S;
   const sleeve = look.sleeve || look.top;
   // 奥の腕・奥の脚
@@ -319,11 +320,12 @@ function banner(c, txt, sub, k, col = '#ffd23a') {
 
 // ---------- 画面 ----------
 export class Stage {
-  constructor(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.ui = { names: ['', ''] }; this.resize(); }
+  constructor(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.f3d = null; this.ui = { names: ['', ''] }; this.resize(); }
   resize() {
     const cv = this.cv, dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    this.dpr = dpr; this.k = Math.min(w / W, h / H); this.ox = (w - W * this.k) / 2; this.oy = (h - H * this.k) / 2; this.w = w; this.h = h;
+    this.dpr = dpr; this.k = Math.min(w / W, h / H);
+    if (this.f3d) this.f3d.resize(Math.min(1920, W * this.k * dpr), Math.min(1080, H * this.k * dpr)); this.ox = (w - W * this.k) / 2; this.oy = (h - H * this.k) / 2; this.w = w; this.h = h;
   }
   setNames(n0, n1) { this.ui.names = [n0, n1]; this.ui.shown = null; }
   // game: Game、looks: [自分, 相手]、time: 秒
@@ -339,7 +341,9 @@ export class Stage {
     drawStage(c, time);
     // 描く順: 奥 → 手前 (攻撃しているほうを前に)
     const order = [0, 1].sort((i, j) => (g.fighters[i].st === 'attack' ? 1 : 0) - (g.fighters[j].st === 'attack' ? 1 : 0));
-    for (const i of order) drawFighter(c, g.fighters[i], looks[i], time);
+    const spr = this.f3d ? this.f3d.render(g, time) : null;   // 3D のキャラ (fighter3d.js)。まだ読み込み中・使えないときは、棒の骨組みの絵
+    if (spr) { for (const i of order) drawShadow(c, g.fighters[i]); c.drawImage(spr, 0, 0, W, H); }
+    else for (const i of order) drawFighter(c, g.fighters[i], looks[i], time);
     drawFx(c, g, time);
     c.translate(-sx, -sy);
     if (!opts.menu) drawHud(c, g, ui, time);

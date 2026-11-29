@@ -21,11 +21,14 @@ export const ENTRANCE = { lx: [-9, 9], lz: [55.5, 64], warp: { lz: 74 } };
 
 export const OPPONENTS = [
   { id: 'iwasaki', name: '岩崎 鉄心', title: '柔道家', level: 1, hp: 100, dmg: 1,
-    look: { name: '岩崎 鉄心', skin: '#e8c3a0', hair: '#1b1b22', hairStyle: 'short', top: '#f2f0ea', accent: '#1a1a1a', pants: '#eceae2', shoes: '#cfc8b8', glove: null, scale: 1.03 } },
+    look: { name: '岩崎 鉄心', skin: '#e8c3a0', hair: '#1b1b22', hairStyle: 'short', top: '#f2f0ea', accent: '#1a1a1a', pants: '#eceae2', shoes: '#cfc8b8', glove: null, scale: 1.03 },
+    v3: { body: 'male', hs: 1.0, hair: 'hairsample_male', hairColor: '#1b1b22', skinColor: '#e8c3a0', outfits: { tops: 'hairsample_male_tops', bottoms: 'basem_bottoms' } } },
   { id: 'kurenai', name: '紅 蘭華', title: '拳法家', level: 2, hp: 110, dmg: 1,
-    look: { name: '紅 蘭華', skin: '#f6d9c6', hair: '#7a1630', hairStyle: 'long', top: '#c4122f', accent: '#ffd23a', pants: '#2b1a2e', shoes: '#ffd23a', glove: '#ffd23a', scale: 0.97 } },
+    look: { name: '紅 蘭華', skin: '#f6d9c6', hair: '#7a1630', hairStyle: 'long', top: '#c4122f', accent: '#ffd23a', pants: '#2b1a2e', shoes: '#ffd23a', glove: '#ffd23a', scale: 0.97 },
+    v3: { body: 'female', hs: 0.97, hair: 'avatar_g', hairColor: '#7a1630', outfits: { tops: 'lyla_tank', bottoms: 'lyla_shorts', shoes: 'lyla_boots' } } },
   { id: 'musashi', name: '武蔵 王牙', title: '武道館の主', level: 3, hp: 130, dmg: 1.1,
-    look: { name: '武蔵 王牙', skin: '#d9a77d', hair: '#ececf4', hairStyle: 'short', top: '#2a2a5e', accent: '#d4a937', pants: '#16163a', shoes: '#16163a', band: '#c8102e', glove: '#d4a937', scale: 1.1 } },
+    look: { name: '武蔵 王牙', skin: '#d9a77d', hair: '#ececf4', hairStyle: 'short', top: '#2a2a5e', accent: '#d4a937', pants: '#16163a', shoes: '#16163a', band: '#c8102e', glove: '#d4a937', scale: 1.1 },
+    v3: { body: 'male', hs: 1.08, hair: 'hairsample_male', hairColor: '#ececf4', skinColor: '#d9a77d', outfits: { tops: 'basem_tops', bottoms: 'r_widepants2' } } },
 ];
 const DIFFS = { easy: { name: 'やさしい', d: -1, hp: 0.85 }, normal: { name: 'ふつう', d: 0, hp: 1 }, hard: { name: 'つよい', d: 1, hp: 1.15 } };
 const KEYMAP = {
@@ -42,7 +45,8 @@ const inPoly = (poly, x, z) => {
 };
 
 export class Fight {
-  constructor({ player, status, ext, onClose }) {
+  constructor({ player, status, ext, onClose, wardrobe, hairStyle }) {
+    this.wardrobe = wardrobe || null; this.hairStyle = hairStyle || null; this.f3d = null;
     this.player = player; this.status = status || null; this.onClose = onClose || (() => {});
     this.state = 'idle';   // idle / ask / menu / fight / pause / end
     this.armed = true; this.dwell = 0; this.answer = null; this.disabled = false;
@@ -133,12 +137,24 @@ export class Fight {
     document.body.classList.add('ar-on', 'fg-on');
     S.wake();
     if (!this.stage) this.stage = new Stage(this.ui.cv);
+    this.start3d();
     this.stage.resize(); this.layout();
     this.preview(0);
     this.menuCard();
     if (this.autoOpen || this.autoPlay) { this.autoOpen = false; this.idx = 0; this.startMatch(); }
   }
+  // 操作しているキャラの 3D (fighter3d.js)。読み込み中や使えないときは、画面が棒の骨組みの絵で代わりに描く。?fight2d で 3D を使わない
+  start3d() {
+    if (this.f3d || !this.wardrobe || !this.hairStyle || new URLSearchParams(location.search).has('fight2d')) return;
+    import('./fighter3d.js').then(({ Fighters3D }) => {
+      if (this.state === 'idle' || this.f3d) return;
+      this.f3d = new Fighters3D({ wardrobe: this.wardrobe, hairStyle: this.hairStyle });
+      this.stage.f3d = this.f3d; this.stage.resize();
+      const o = OPPONENTS[this.idx] || OPPONENTS[0]; if (o.v3) this.f3d.dressOpponent(o.v3);
+    }).catch((e) => console.warn('格闘: 3D のキャラを読み込めなかった', e));
+  }
   close() {
+    if (this.f3d) { this.f3d.dispose(); this.f3d = null; if (this.stage) this.stage.f3d = null; }   // 街へ戻るとき、3D のキャラ (VRM) を手放す
     S.bgm(false);
     this.state = 'idle'; this.armed = false; this.dwell = 0; this.game = null; this.keys = {}; this.pad = {}; this.padPtr.clear();
     this.show(this.ui.root, false); this.show(this.ui.card, false); this.setPad(false);
@@ -177,6 +193,7 @@ export class Fight {
     this.game.phase = 'menu';
     this.stage.setNames('あなた', o.name);
     this.looks = [LOOKS.player, o.look];
+    if (this.f3d && o.v3) this.f3d.dressOpponent(o.v3);
   }
 
   // ---- 試合 ----
@@ -186,6 +203,7 @@ export class Fight {
     this.game = new Game({ p1: { name: 'あなた' }, p2: { name: o.name, hp: Math.round(o.hp * d.hp), dmg: o.dmg } });
     this.brains = [this.autoPlay ? new Brain(this.game, 0, 3) : null, new Brain(this.game, 1, lv)];
     this.looks = [LOOKS.player, o.look];
+    if (this.f3d && o.v3) this.f3d.dressOpponent(o.v3);
     this.stage.setNames('あなた', o.name); this.stage.ui.timeup = false; this.stage.ui.combo = null;
     this.state = 'fight'; this.acc = 0; this.pending = null;
     this.show(this.ui.card, false); this.setPad(true);
