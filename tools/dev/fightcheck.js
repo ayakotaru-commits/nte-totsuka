@@ -177,6 +177,7 @@ const ok = (c, msg) => { console.log((c ? 'OK  ' : 'NG  ') + msg); if (!c) fails
     await page.waitForFunction(() => { const f = window.__fight.game.fighters[0]; return !f.air && (f.st === 'idle' || f.st === 'walk'); }, null, { timeout: 30000 }).catch(() => {});
     await page.touchscreen.tap(bb.x + bb.width / 2, bb.y + bb.height / 2);
     const fired = await page.waitForFunction(() => window.__fight.game.fighters[0].move === 'hado' || !!window.__fight.game.fighters[0].fireball, null, { timeout: 20000 }).then(() => true).catch(() => false);
+    if (!fired) console.log('   診断:', JSON.stringify(await page.evaluate(() => { const f = window.__fight.game.fighters[0]; return { st: f.st, air: f.air, move: f.move, fb: !!f.fireball, hp: f.hp, phase: window.__fight.game.phase, state: window.__fight.state, pad: window.__fight.pad, tap: window.__fight.tap }; })), JSON.stringify(bb));
     ok(fired, '波動ボタンで波動拳が出る');
     await frames(page, 4); await shot(page, 't3_fight');
     await page.close();
