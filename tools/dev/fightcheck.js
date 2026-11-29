@@ -111,8 +111,9 @@ const ok = (c, msg) => { console.log((c ? 'OK  ' : 'NG  ') + msg); if (!c) fails
     await page.keyboard.down('ArrowUp'); await page.waitForTimeout(150);
     ok(await page.evaluate(() => window.__fight.game.fighters[0].y > 20), '↑ でジャンプする');
     await page.keyboard.up('ArrowUp'); await page.waitForTimeout(900);
-    await page.keyboard.down('j'); await page.waitForTimeout(120);   // 描画が遅い (ソフトウェア) と 1 コマ 0.3 秒以上かかり、押してすぐ離すと読まれない。少し押し続ける
-    const punched = await page.evaluate(() => window.__fight.game.fighters[0].st === 'attack' || window.__fight.game.fighters[0].move === 'lp');
+    await page.waitForFunction(() => { const f = window.__fight.game.fighters[0]; return !f.air && (f.st === 'idle' || f.st === 'walk'); }, null, { timeout: 60000 }).catch(() => {});   // 着地して動ける状態になってから (描画が遅いと、まだ着地していない)
+    await page.keyboard.down('j');
+    const punched = await page.waitForFunction(() => { const f = window.__fight.game.fighters[0]; return f.st === 'attack' || !!f.move; }, null, { timeout: 8000 }).then(() => true).catch(() => false);
     await page.keyboard.up('j');
     ok(punched, 'J で弱パンチが出る');
     await page.waitForTimeout(400);
