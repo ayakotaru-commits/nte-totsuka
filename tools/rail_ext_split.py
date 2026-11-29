@@ -266,16 +266,25 @@ def overview(E):
     return {"step": step, "x0": T["x0"], "z0": T["z0"], "rows": list(rows.values()), "roads": [rd for rd in E["roads"] if rd[0] >= 8]}
 
 
-def write(E):
+def write(E, region=None):
+    """region = None: 全部の区間を書く (今までどおり。古い区間のファイルは消す)。
+    region = {(a, b), ...}: その区間のファイルだけ書く・消す。ほかの区間のファイルは触らない (index.json の大きさの欄は、ディスクにある今のファイルから)。
+    (E の範囲の外の標高が 0 などでも、範囲の区間のファイルは全部作ったものとバイト単位で同じになる。rail_ext.py の --region)"""
     chunks = split(E)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    keep = lambda k: region is None or k in region
     for old in OUT_DIR.glob("c_*.json"):
-        old.unlink()
-    lst = []
+        a, b = (int(v) for v in old.stem[2:].rsplit("_", 1))
+        if keep((a, b)):
+            old.unlink()
     for (a, b) in sorted(chunks):
-        p = OUT_DIR / f"c_{a}_{b}.json"
-        p.write_text(json.dumps(chunks[(a, b)], ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        if keep((a, b)):
+            (OUT_DIR / f"c_{a}_{b}.json").write_text(json.dumps(chunks[(a, b)], ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    lst = []
+    for p in OUT_DIR.glob("c_*.json"):
+        a, b = (int(v) for v in p.stem[2:].rsplit("_", 1))
         lst.append([a, b, p.stat().st_size])
+    lst.sort()
     T = E["terrain"]
     index = {
         "source": E["source"], "chunk": CH,

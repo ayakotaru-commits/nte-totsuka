@@ -1,5 +1,6 @@
 // 地図の外のランドマーク (rail_ext の index.json の landmarks。大船観音) の画面を撮る。視点は像の向きの座標 (s = 像の左、t = 像の前) で書く。
 // 使い方: node tools/dev/landmarkshot.js <出力フォルダ> [--name 大船観音] [--only 名前,名前] [--night]   (1 枚 1〜2 分)
+//   --size 640x360  画像の大きさ (既定 960x540)。自分が確かめるだけの画像は小さく、持ち主に送る比較画像だけ既定で
 // 視点 (VIEWS): at = キャラの位置 [s, t] (像の足元が原点)、look = 見る向き [ds, dt]、pitch・dist = カメラ。キャラの高さは地面 (gy) に置く (地形の高さに落ちる)
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -24,6 +25,7 @@ const VIEWS = [
 (async () => {
   const args = process.argv.slice(2);
   const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : (args.splice(i, 2)[1] || true); };
+  const SIZE = (flag('--size') || '960x540').split('x').map(Number);   // --size 640x360: 自分が確かめるだけの画像は小さく
   const night = args.includes('--night'); if (night) args.splice(args.indexOf('--night'), 1);
   const lmName = flag('--name') || '大船観音';
   const only = flag('--only');
@@ -45,7 +47,7 @@ const VIEWS = [
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  const page = await browser.newPage({ viewport: { width: SIZE[0], height: SIZE[1] }, deviceScaleFactor: 1 });
   page.setDefaultTimeout(300000);
   await page.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', r =>
     r.fulfill({ path: path.join(THREE_DIR, r.request().url().replace('https://cdn.jsdelivr.net/npm/three@0.170.0/', '')), contentType: 'application/javascript' }));

@@ -1,5 +1,6 @@
 // 地図の外のランドマーク (大船観音) が、ミニマップ・大きい地図の印になり、印を選んでワープすると像の前に立てるか確かめる。
 // 使い方: node tools/dev/landmarkwarp.js [--name 大船観音] [--shot 出力.png]   (1〜2 分)
+//   --size 640x360  画像の大きさ (既定 960x540)。自分が確かめるだけの画像は小さく、持ち主に送る比較画像だけ既定で
 // 確かめる: (1) 印の一覧 (minimap.events) に名前がある (2) main.js の warpTo(x, z) を呼ぶと像の前 16 m に立ち、高さが石畳の上 (3) 像の方を向く
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -15,6 +16,7 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
 (async () => {
   const args = process.argv.slice(2);
   const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : (args.splice(i, 2)[1] || true); };
+  const SIZE = (flag('--size') || '960x540').split('x').map(Number);   // --size 640x360: 自分が確かめるだけの画像は小さく
   const lmName = flag('--name') || '大船観音';
   const shot = flag('--shot');
   const idx = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'data', 'rail_ext', 'index.json')));
@@ -28,7 +30,7 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  const page = await browser.newPage({ viewport: { width: SIZE[0], height: SIZE[1] }, deviceScaleFactor: 1 });
   page.setDefaultTimeout(300000);
   await page.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', r =>
     r.fulfill({ path: path.join(THREE_DIR, r.request().url().replace('https://cdn.jsdelivr.net/npm/three@0.170.0/', '')), contentType: 'application/javascript' }));
