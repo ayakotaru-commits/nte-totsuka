@@ -40,3 +40,4 @@ CLAUDE.md から移した履歴（確認したこと・未確認・気になる�
 - 大船観音の作り直し (2026-11-29。作り込み #133・橋上駅舎の出口 #134・外観): 西口から歩いて観音の石段まで着く。記録は `docs/history/plans/ofuna-kannon.md` の「作り直し」。残りの課題は issue #121・#122・#123・#125・#131・#137〜#142。
 - 2026-11-29 landmark-extension の整理 (持ち主の依頼): 文脈が 20 万トークンを超えたら工程を分ける決まりを足し、工程 4 の後半を `finish.md` へ、大船観音の記録の試運転の分を `ofuna-kannon-trial.md` へ移して、始めに読む量を減らした。大船観音の作り直しの消費量の表 (約 6,360 万・$12.7。試運転の 2.2 倍) を `ofuna-kannon.md` の末尾に書いた。
 - **ランドマークの作業の高速化 (2026-11-29。ブランチ `tools/landmark-speedup`、未マージ)**: `rail_ext.py --region` (区間だけ。大船で全部と `diff -r` 一致・9 分 / 全部 18 分)・`ridecheck.js --quick` (90 秒 / 全部 430 秒)・各撮影の `--size`。記録は `docs/history/plans/landmark-speedup.md`、限界は issue #145。
+- 日本武道館 (2026-11-29。工程 1): 九段下に地下駅の出口 `site` (`kind: underground`。ホーム → 階段 → 改札階 → 出口の階段 → 2 番出口) と、濠を避ける道筋の案。`undergroundcheck.js` 15/15。記録は `docs/history/plans/nippon-budokan.md`。
