@@ -56,6 +56,14 @@ PLATEAU では灰色の窓付きの箱だった八坂神社（旧東海道沿い
 - **URL**: `?arcade` で開いてすぐ曲えらびへ / `?arcade=auto` で自動で打つ（`&diff=HARD`、`&bot=0.15` で 15% を打たない）/ `?arcade=ask` で入口に立つだけ / `?noarcade` で無効。確認用の `tools/dev/arcade_test.mjs`（判定・点数。node だけ）、`arcadeshot.js` + `arcadeview.html`（画面だけを素早く撮る）、`arcadecheck.js`（ゲーム本体での通し。ask → 曲えらび → 入力 → 結果、スマホのタッチ）
 - 地図の印: 入口の前に「！」（ピンク）。最中は点滅
 
+### イベント「日本武道館 格闘大会」（public/src/fight/）
+日本武道館の正面の入口（庇の下）に立つと「入るか」を聞かれ、はいで画面いっぱいの 2D 対戦格闘（ストリートファイター II 風）になる。3 人の格闘家（CPU）を順に倒す 3 人抜き。街の描画・操作は止まる（`main.js` の `gameOn()`）。
+- **中身**（`game.js`。純粋な計算。`node tools/dev/fight_test.mjs`）: 60 コマ/秒の固定刻み。技 13 種・ガード・コンボ・ヒットストップ・ダウン・2 本先取・CPU（`Brain` Lv1〜3）。当たり判定はここだけで決まり、見た目には左右されない。
+- **画面**（`draw.js`）: canvas 2D（論理座標 960x540）。背景（武道館の中）・HUD・火花・波動拳などの効果。キャラの姿勢は `POSES`（角度の表）。
+- **キャラは街で操作している 3D キャラ**（`fighter3d.js`）: `makeCharacter()`（VRM・着せ替え・髪・目・肌・顔・身長・体）を街と同じ設定で別に 1 体作り、横から見る固定の平行投影（3D の場面は m 単位）で描いて、`Stage.frame` が背景と効果の間に `drawImage` で重ねる。相手は同じ関数で、体・服・髪・髪色・肌色・身長を変えて着せる（`OPPONENTS[].v3`）。姿勢は `poseOf`（2D の姿勢）を `character.js` の `fightPose`（`act.type = 'fight'`）が骨の角度に写す（腕・脚の前後・膝・肘・胴の前傾・倒れる）。**キャラの root に倍率をかけてはいけない**（足を地面に合わせる計算が狂う）ので、場面を m で作る。街へ戻るとき `dispose()` で VRM を手放す。3D が使えない・読み込み中は棒の骨組みの絵（`drawFighter`）。`?fight2d` で 3D を使わない。
+- **確認**: `node tools/dev/fight3dshot.js <出力> "poses=scene=poses&opp=1&outfit=avg_dress" "fight=scene=fight&opp=2&frames=200&moves=hp,hado"`（街を読み込まない。姿勢の一覧と、試合の 1 コマ）。街の中での通しは `node tools/dev/fightcheck.js <出力>`。
+- **URL**: `?fight` 開いてすぐ選ぶ画面 / `?fight=auto` 自動で最後まで / `?fight=ask` 入口に立つだけ / `?nofight` 無効。記録と未確認は `docs/history/fight.md`。
+
 ### イベントの場所の印（public/src/eventmarks.js）
 ミニマップと大きい地図（M）に、イベントの場所を色付きの丸に「！」の印で出す（うな○ーのクエスト = 緑、お札まき = 赤）。ミニマップは見えている範囲にあるときだけ（縁には貼り付けない。持ち主の希望）。大きい地図は名前つきで、印をクリック（スマホはタップ）するとそこがワープ先に選ばれる（`bigmap.js` の `pickAt()`。あとはいつものワープ）。イベントの最中は印が点滅し、外側に輪が出る。一覧は `main.js` の `EVENTS`（各イベントの `SITE` から作る。イベントを足すときはここに 1 行。`?noswarm` などで無効にしたイベントは出さない）。
 

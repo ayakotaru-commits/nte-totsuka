@@ -413,3 +413,52 @@ body.touch .cdbtn { display: none; }
 #ult.ready, #tb-ult.ready { animation: ultglow .7s ease-in-out infinite alternate; }
 .cdbtn:not(.ready) .lbl, #tb-skill:not(.ready) .lbl, #tb-ult:not(.ready) .lbl { opacity: .35; }
 @keyframes ultglow { from { opacity: .7; } to { opacity: 1; } }
+
+/* ---- 日本武道館 格闘大会 (src/fight/event.js) ---- */
+#fg-ask, #fg-root { font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP", sans-serif; }
+#fg-ask { position: fixed; left: 50%; top: 36%; transform: translate(-50%, -50%); width: max-content; max-width: 92vw; box-sizing: border-box; z-index: 9; padding: 18px 26px 16px; border-radius: 10px; text-align: center; color: #f4efe0;
+  background: linear-gradient(160deg, #20233f 0%, #3a1220 100%); border: 3px solid #d8b248; box-shadow: 0 8px 30px rgba(0,0,0,.6), 0 0 0 3px #14141c; text-shadow: none; }
+#fg-ask .q-title { font-size: 19px; font-weight: 800; color: #ffd23a; letter-spacing: .04em; }
+#fg-ask .q-body { margin: 8px 0 14px; font-size: 14px; line-height: 1.7; color: #e8e2d0; }
+#fg-ask .q-btns { display: flex; gap: 12px; justify-content: center; }
+#fg-ask .tbtn { min-width: 112px; height: 44px; border-radius: 6px; border: 2px solid #d8b248; background: #14141c; color: #f4efe0; font-size: 15px; font-weight: 800; cursor: pointer; }
+#fg-ask .tbtn b { margin-right: 6px; padding: 0 6px; border: 1px solid #d8b248; border-radius: 4px; font-size: 12px; }
+#fg-yes { background: linear-gradient(180deg, #e0344b, #a3122a) !important; }
+body.touch #fg-ask { width: 84vw; padding: 14px 14px; }
+body.touch #fg-ask .tbtn { min-width: 118px; height: 48px; }
+body.touch #fg-ask .tbtn b { display: none; }
+#fg-root { position: fixed; inset: 0; z-index: 30; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; }
+#fg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fg-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); max-height: 94vh; overflow: auto; box-sizing: border-box; padding: 18px 22px 16px; border-radius: 10px; color: #f4efe0; text-align: center;
+  background: linear-gradient(165deg, rgba(20,22,48,.94) 0%, rgba(58,18,32,.94) 100%); border: 3px solid #d8b248; box-shadow: 0 10px 40px rgba(0,0,0,.7); }
+.fg-card[hidden] { display: none; }
+.fg-head { font-size: 26px; font-weight: 900; color: #ffd23a; letter-spacing: .06em; text-shadow: 0 2px 0 #14141c; }
+.fg-card.win .fg-head { color: #7be08a; } .fg-card.lose .fg-head { color: #ff6b5a; }
+.fg-sub { margin: 10px 0 6px; font-size: 14px; line-height: 1.7; color: #e8e2d0; }
+.fg-ladder { list-style: none; margin: 8px auto 10px; padding: 0; display: grid; gap: 4px; max-width: 360px; }
+.fg-ladder li { display: flex; align-items: baseline; gap: 10px; padding: 5px 12px; background: rgba(0,0,0,.35); border-left: 4px solid #c8102e; text-align: left; }
+.fg-ladder b { color: #ffd23a; font-size: 18px; } .fg-ladder span { font-weight: 800; font-size: 16px; } .fg-ladder i { margin-left: auto; font-style: normal; font-size: 12px; opacity: .75; }
+.fg-opt { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 6px 0; font-size: 13px; }
+.fg-opt > span { opacity: .8; min-width: 6em; text-align: right; }
+.fg-chip { height: 30px; min-width: 58px; padding: 0 12px; border-radius: 4px; border: 2px solid #6b6f9a; background: #14141c; color: #cfd2ee; font-size: 13px; font-weight: 700; cursor: pointer; }
+.fg-chip.on { border-color: #ffd23a; background: #4a2a10; color: #ffd23a; }
+.fg-keys { margin: 8px 0 2px; padding: 8px 10px; background: rgba(0,0,0,.3); border-radius: 6px; font-size: 12px; line-height: 1.85; color: #d8d4c4; text-align: left; }
+.fg-keys b { display: inline-block; padding: 0 5px; margin: 0 1px; border: 1px solid #8a8fba; border-radius: 3px; color: #fff; font-size: 11px; font-weight: 700; }
+.fg-rec { min-height: 1.2em; font-size: 12px; color: #ffd23a; margin-top: 4px; }
+.fg-btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; }
+.fg-btn { min-width: 130px; height: 44px; padding: 0 16px; border-radius: 6px; border: 2px solid #d8b248; background: #14141c; color: #f4efe0; font-size: 15px; font-weight: 800; cursor: pointer; }
+.fg-btn.go { background: linear-gradient(180deg, #e0344b, #a3122a); color: #fff; }
+.fg-btn:active { transform: translateY(1px); }
+#fg-help { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 12px; color: rgba(255,255,255,.7); text-shadow: 0 1px 2px #000; pointer-events: none; }
+#fg-pad[hidden] { display: none; }
+#fg-pad button { position: absolute; width: 56px; height: 56px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); background: rgba(20,22,48,.55); color: #fff; font-size: 16px; font-weight: 800; touch-action: none; -webkit-tap-highlight-color: transparent; padding: 0; }
+#fg-pad button.on { background: rgba(255,210,58,.7); color: #14141c; }
+#fg-pad .fg-dpad { position: absolute; left: 14px; bottom: 14px; width: 176px; height: 176px; }
+#fg-pad .fg-dpad button { border-radius: 12px; }
+#fg-pad .fg-dpad [data-k="up"] { left: 60px; top: 0; } #fg-pad .fg-dpad [data-k="down"] { left: 60px; bottom: 0; }
+#fg-pad .fg-dpad [data-k="left"] { left: 0; top: 60px; } #fg-pad .fg-dpad [data-k="right"] { right: 0; top: 60px; }
+#fg-pad .fg-act { position: absolute; right: 12px; bottom: 14px; width: 224px; height: 128px; }
+#fg-pad .fg-act [data-k="lp"] { left: 0; top: 0; } #fg-pad .fg-act [data-k="hp"] { left: 62px; top: 0; } #fg-pad .fg-act [data-k="hado"] { left: 124px; top: 0; width: 100px; border-radius: 28px; background: rgba(31,95,174,.6); }
+#fg-pad .fg-act [data-k="lk"] { left: 0; top: 66px; } #fg-pad .fg-act [data-k="hk"] { left: 62px; top: 66px; } #fg-pad .fg-act [data-k="sho"] { left: 124px; top: 66px; width: 100px; border-radius: 28px; background: rgba(200,16,46,.6); }
+body.touch .fg-keys { font-size: 12px; }
+@media (max-height: 520px) { .fg-card { padding: 10px 16px; } .fg-head { font-size: 20px; } .fg-keys { display: none; } .fg-btns { margin-top: 8px; } .fg-btn { height: 38px; } .fg-ladder li { padding: 3px 10px; } }
