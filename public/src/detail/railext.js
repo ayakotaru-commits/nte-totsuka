@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { setTerrainExt } from '../terrain.js';
 import { buildStation } from './station.js';
-import { buildStationSite, siteCut, siteBlocked, siteCeilCut } from './stationsite.js';
+import { buildStationSite, siteCut, siteBlocked, siteCeilCut, patchHoles, siteClearTest } from './stationsite.js';
 import { buildLandmarks } from './landmark.js';
 import { canvasTexture } from './util.js';
 import { buildBuildings, makeBuildingMats } from '../city.js';
@@ -99,8 +99,8 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
   });
   win.wrapS = win.wrapT = THREE.RepeatWrapping;
   const MAT = {
-    fine: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
-    far: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+    fine: patchHoles(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })),
+    far: patchHoles(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })),
     walls: new THREE.MeshStandardMaterial({ map: win, vertexColors: true, roughness: 0.85 }),
     roofs: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
     ballast: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
@@ -108,7 +108,7 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
     sleeper: new THREE.MeshStandardMaterial({ color: '#9b978f', roughness: 0.9 }),
     wire: new THREE.LineBasicMaterial({ color: '#2a2d30' }),
     pole: new THREE.MeshStandardMaterial({ color: '#7b8084', roughness: 0.6, metalness: 0.5 }),
-    road: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    road: patchHoles(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     trunk: new THREE.MeshStandardMaterial({ color: '#6b5540', roughness: 1 }),
     crown: new THREE.MeshStandardMaterial({ color: '#56743d', roughness: 1, flatShading: true }),
     conc: new THREE.MeshStandardMaterial({ color: '#a8a59c', roughness: 0.9 }),
@@ -139,6 +139,7 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
   }
   // 地面の種類ごとの色 (terrain.js の COVER_COLOR と同じ。1 草・2 舗装・3 土・4 木の下・5 明るい舗装・6 水 (濠・池。railext だけ))
   const COVER_COL = [null, '#8aa364', '#6e6f73', '#b39c7a', '#6d8552', '#b3b0a8', '#566f6a'].map((c) => c && new THREE.Color(c));
+  const clearFree = (ext.stations || []).map((st) => siteClearTest(st)).filter(Boolean);   // 地下駅の出入口の範囲 (木を置かない)
   const propCols = new Set();
   const GEO = {   // 区間を捨てても dispose しない
     sleeper: new THREE.BoxGeometry(2.2, 0.14, 0.22),
@@ -561,11 +562,13 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
     }
 
     // 木 (幹と、丸い葉のかたまり。位置は決まりで散らしたもの。色は通し番号で決める)
-    if (D.trees.length) {
-      const trunk = new THREE.InstancedMesh(GEO.trunk, MAT.trunk, D.trees.length);
-      const crown = new THREE.InstancedMesh(GEO.crown, MAT.crown, D.trees.length);
+    // 地下駅の出入口 (site.clear の範囲) の木は除く (作り込みの木 detail_trees は rail_ext.py では除いていない)
+    const TREES = clearFree.length ? D.trees.filter(([x, , z]) => !clearFree.some((f) => f(x, z))) : D.trees;
+    if (TREES.length) {
+      const trunk = new THREE.InstancedMesh(GEO.trunk, MAT.trunk, TREES.length);
+      const crown = new THREE.InstancedMesh(GEO.crown, MAT.crown, TREES.length);
       const M = new THREE.Matrix4(), Pp = new THREE.Vector3(), Qq = new THREE.Quaternion(), Ss = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-      D.trees.forEach(([x, y, z, s, i], n) => {
+      TREES.forEach(([x, y, z, s, i], n) => {
         M.compose(Pp.set(x, y, z), Qq.setFromAxisAngle(Y, x * 0.37 + z), Ss.set(s, s * (0.9 + (i % 7) * 0.05), s));
         trunk.setMatrixAt(n, M); crown.setMatrixAt(n, M);
         crown.setColorAt(n, col.set('#56743d').offsetHSL(((i * 37) % 11 - 5) * 0.006, 0, ((i * 13) % 9 - 4) * 0.02));
