@@ -144,7 +144,7 @@ export function budokan(world, lm) {
     shape.holes.push(new THREE.Path(octXZ(53.5).map(([x, z]) => new THREE.Vector2(x, -z))));
     const ring = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 2.0, bevelEnabled: false }), stoneM);
     ring.rotation.x = -Math.PI / 2; ring.position.y = -1.9; ring.receiveShadow = true; g.add(ring);
-    box(112, 2.0, 46, -6, -0.9, 77.5, stoneM);                   // 正面の広場 (s -62〜50、t 54.5〜100.5)
+    box(75, 2.0, 27.5, -7.5, -0.9, 68.25, stoneM);                // 正面の広場 (s -45〜30、t 54.5〜82。この先は牛ヶ淵)
     for (const sx of [-1, 1]) {                                  // 植え込み (広場の両脇、階段の左右)
       box(14, 1.1, 2.4, sx * 29, 0.5, 58.0, solid('#3f5b34', { roughness: 1 }));
       box(14, 0.3, 2.8, sx * 29, 0.1, 58.0, stoneD);
@@ -190,7 +190,7 @@ export function budokan(world, lm) {
   const gy = lm.gy;
   const col = { poly: [], line: [], circle: [] };
   col.poly.push([octXZ(63).map(([x, z]) => W(x, z)), gy - 5, gy + 0.1]);                     // 本体の周りの石畳 (地形の区間より先に立てる)
-  col.poly.push([[[-62, 54.5], [50, 54.5], [50, 100.5], [-62, 100.5]].map(([a, b]) => W(a, b)), gy - 5, gy + 0.1]);   // 正面の広場
+  col.poly.push([[[-45, 54.5], [30, 54.5], [30, 82], [-45, 82]].map(([a, b]) => W(a, b)), gy - 5, gy + 0.1]);   // 正面の広場
   col.poly.push([octXZ(53.6).map(([x, z]) => W(x, z)), gy - 5, gy + 1.2]);                   // 台座
   col.poly.push([octXZ(49.5).map(([x, z]) => W(x, z)), gy - 5, gy + 44]);                    // 本体 (ガラスの壁より内側。庇の下は通れる)
   for (let i = 0; i < 4; i++) col.poly.push([rect(0, 55.2 + 1.6 * i, 34, 1.6), gy - 5, gy + 0.9 - 0.3 * i]);   // 階段 (1 段ずつ上れる)

@@ -24,11 +24,11 @@ const VIEWS = [
 
 // 日本武道館 (本体の中心が原点。+t = 正面。田安門は extras.gate の位置)
 const VIEWS_BUDOKAN = [
-  { name: 'b1_front', at: [0, 110], look: [0, -1], pitch: 0.1, dist: 30 },
+  { name: 'b1_front', at: [0, 85], look: [0, -1], pitch: 0.1, dist: 30 },
   { name: 'b2_aerial', at: [0, 140], look: [0, -1], pitch: 0.45, dist: 120 },
   { name: 'b3_side', at: [110, 20], look: [-1, 0], pitch: 0.08, dist: 40 },
   { name: 'b4_porch', at: [0, 70], look: [0, -1], pitch: -0.02, dist: 14 },
-  { name: 'b5_gate', at: [129.9, 40], look: [0, -1], pitch: 0.12, dist: 18 },
+  { name: 'b5_gate', at: [129.9, 8], look: [0, 1], pitch: 0.12, dist: 16 },
 ];
 
 (async () => {
