@@ -40,6 +40,10 @@ export function siteSpot(st) {
     const [a0, a1, b0, b1] = st.site.apron, [x, z] = fr.xz((a0 + a1) / 2 + 2, (b0 + b1) / 2);
     return { x, y: fr.gw + 0.12, z, face: Math.atan2(-fr.sx, -fr.sz) };
   }
+  if (st.site.kind === 'ground') {   // 地上の頭端式の駅 (片瀬江ノ島): 駅前の広場の、出口の前。駅舎 (北西) の方を向く
+    const [p0, p1, q0, q1] = st.site.plaza, [x, z] = fr.xz(p0 + (p1 - p0) * 0.3, (q0 + q1) / 2);
+    return { x, y: fr.gy + 0.12, z, face: Math.atan2(-fr.sx, -fr.sz) };
+  }
   const [ps0, , , pt1] = st.site.plaza, [ls, , lr] = st.site.loop;
   const [x, z] = fr.xz((ps0 + ls - lr - 6) / 2 + 2, pt1 - 3);
   return { x, y: fr.gy + 0.12, z, face: Math.atan2(-fr.sx, -fr.sz) };
@@ -204,6 +208,7 @@ export function buildStationSite(st, world) {
   if (!fr) return g;
   if (site.kind === 'bridge') return buildBridgeSite(st, world);
   if (site.kind === 'underground') return buildUndergroundSite(st, world);
+  if (site.kind === 'ground') return buildGroundSite(st, world);
   const G = fr.gy, F = G + site.floor, PY = fr.py, CEIL = PY - 2.8, HALL_C = F + 3.6;
   const S = new CB(), IN = new CB(), GL = new CB();   // 外 (日の光)・中 (照明)・ガラス
   const col = { poly: [], line: [], circle: [] };
@@ -915,6 +920,171 @@ function buildBridgeSite(st, world) {
   for (const m of signs) g.add(m);
   world.addColliders(col, true);
   g.userData.counts = { lamps: lamps.length, pstairL: pl.L, westL: west.L, steps: west.n, colliders: col.poly.length + col.line.length + col.circle.length };
+  return g;
+}
+
+// 地上の頭端式の駅 (site.kind = 'ground'。片瀬江ノ島): ホームの先 (行き止まりの方) の床の延長 → 屋根 → 改札 → 竜宮城風の駅舎の中 → 出口 → 数段の階段 → 駅前の広場。
+// 座標は駅の向き (s = ホームの中心線の向き、南東が +。t = 左、北東が +。原点 = ホームの中央)。ホームの上面 PY・地面 G。
+// 設定 site: ext = [s0, s1, t0, t1] ホームの床の延長 (線路の間・外側。行き止まりの手前まで)、hall = 駅舎 [s0, s1, t0, t1]、gate = [改札の s, t0, t1]、door = [t0, t1] 出口の口 (駅舎の南東の壁)、
+// plaza = 駅前の舗装 [s0, s1, t0, t1]、clear = 建物・木を除く範囲。
+function buildGroundSite(st, world) {
+  const site = st.site, fr = siteFrame(st);
+  const g = new THREE.Group();
+  g.name = 'ext_station_site_' + st.name;
+  const PY = fr.py, G = fr.gy, CEIL = PY + 4.6, ROOF = CEIL + 0.5;
+  const [es0, es1, et0, et1] = site.ext, [xs0, xs1, xt0, xt1] = site.ext2, [op0, op1] = site.open, [hs0, hs1, ht0, ht1] = site.hall, [gs, gt0, gt1] = site.gate, [dt0, dt1] = site.door, [ps0, ps1, pt0, pt1] = site.plaza;
+  const S = new CB(), IN = new CB(), GL = new CB(), RF = new CB();
+  const col = { poly: [], line: [], circle: [] };
+  const P = (s, t, y) => { const [x, z] = fr.xz(s, t); return [x, y, z]; };
+  const SD = [fr.sx, 0, fr.sz], TD = [fr.nx, 0, fr.nz], UP = [0, 1, 0], DN = [0, -1, 0], neg = (v) => v.map((q) => -q);
+  const WALL = C('#f1eee6'), RED = C('#b8322b'), TILE = C('#3d8a68'), TILED = C('#2f6e52'), GOLD = C('#d9b44a'), PAVE = C('#c9bba3'), PAVE2 = C('#b3a28a'), CAN = C('#dfe9ee'), FLOOR = C('#d9ccb4'), BLUE = C('#2c8fc4');
+  const ring = (s0, s1, t0, t1) => [fr.xz(s0, t0), fr.xz(s1, t0), fr.xz(s1, t1), fr.xz(s0, t1)];
+  const box = (B, s0, s1, t0, t1, y0, y1, c, skip = '', cTop = c) => {
+    if (!skip.includes('u')) B.quad(P(s0, t0, y1), P(s1, t0, y1), P(s1, t1, y1), P(s0, t1, y1), cTop, UP);
+    if (!skip.includes('b')) B.quad(P(s0, t0, y0), P(s1, t0, y0), P(s1, t1, y0), P(s0, t1, y0), c, DN);
+    if (!skip.includes('s')) B.quad(P(s0, t0, y0), P(s0, t1, y0), P(s0, t1, y1), P(s0, t0, y1), c, neg(SD));
+    if (!skip.includes('S')) B.quad(P(s1, t0, y0), P(s1, t1, y0), P(s1, t1, y1), P(s1, t0, y1), c, SD);
+    if (!skip.includes('t')) B.quad(P(s0, t0, y0), P(s1, t0, y0), P(s1, t0, y1), P(s0, t0, y1), c, neg(TD));
+    if (!skip.includes('T')) B.quad(P(s0, t1, y0), P(s1, t1, y0), P(s1, t1, y1), P(s0, t1, y1), c, TD);
+  };
+  const hq = (B, s0, s1, t0, t1, y, c, down = false) => B.quad(P(s0, t0, y), P(s1, t0, y), P(s1, t1, y), P(s0, t1, y), c, down ? DN : UP);
+  const cyl = (B, s, t, r, y0, y1, c, seg = 10) => {
+    for (let i = 0; i < seg; i++) {
+      const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2, am = (a0 + a1) / 2;
+      const p0 = [s + Math.cos(a0) * r, t + Math.sin(a0) * r], p1 = [s + Math.cos(a1) * r, t + Math.sin(a1) * r];
+      B.quad(P(...p0, y0), P(...p1, y0), P(...p1, y1), P(...p0, y1), c, [fr.sx * Math.cos(am) + fr.nx * Math.sin(am), 0, fr.sz * Math.cos(am) + fr.nz * Math.sin(am)]);
+    }
+  };
+  const solid = (s0, s1, t0, t1, y0, y1) => col.poly.push([ring(s0, s1, t0, t1), y0, y1]);
+  const wallC = (s0, t0, s1, t1, y0, h, hw = 0.15) => { const [x0, z0] = fr.xz(s0, t0), [x1, z1] = fr.xz(s1, t1); col.line.push([hw, h, x0, z0, y0, x1, z1, y0]); };
+  const postC = (s, t, r, y0, y1) => { const [x, z] = fr.xz(s, t); col.circle.push([x, z, r, y0, y1]); };
+  const signs = [];
+  const sign = (draw, cw, ch, s, t, y, w, h, face = 1, along = false) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: canvasTexture(cw, ch, draw) }));
+    const [x, z] = fr.xz(s, t);
+    m.position.set(x, y, z);
+    const dir = along ? [fr.sx * face, fr.sz * face] : [fr.nx * face, fr.nz * face];
+    m.rotation.y = Math.atan2(dir[0], dir[1]);
+    m.name = 'ext_site_sign';
+    signs.push(m);
+  };
+  const text = (lines, bg, fg) => (c, w, h) => {
+    c.fillStyle = bg; c.fillRect(0, 0, w, h);
+    c.textBaseline = 'middle';
+    lines.forEach(([str, size, y, color, x = w / 2, align = 'center']) => { c.font = `bold ${size}px sans-serif`; c.fillStyle = color || fg; c.textAlign = align; c.fillText(str, x, y); });
+  };
+  // 屋根の面 (四角錐台の傾いた面)。(s0..s1, t0..t1) の下の縁が y0、(a0..a1, b0..b1) の上の縁が y1
+  const hip = (B, s0, s1, t0, t1, y0, a0, a1, b0, b1, y1, c, cd = c) => {
+    B.quad(P(s0, t0, y0), P(s1, t0, y0), P(a1, b0, y1), P(a0, b0, y1), c, [-fr.nx * 0.6, 0.8, -fr.nz * 0.6]);
+    B.quad(P(s0, t1, y0), P(s1, t1, y0), P(a1, b1, y1), P(a0, b1, y1), c, [fr.nx * 0.6, 0.8, fr.nz * 0.6]);
+    B.quad(P(s0, t0, y0), P(s0, t1, y0), P(a0, b1, y1), P(a0, b0, y1), cd, [-fr.sx * 0.6, 0.8, -fr.sz * 0.6]);
+    B.quad(P(s1, t0, y0), P(s1, t1, y0), P(a1, b1, y1), P(a1, b0, y1), cd, [fr.sx * 0.6, 0.8, fr.sz * 0.6]);
+    B.quad(P(s0, t0, y0), P(s1, t0, y0), P(s1, t1, y0), P(s0, t1, y0), cd, DN);
+  };
+
+  // ---- ホームの床の延長 (線路の間と南西の側)。縁の黄色い点字ブロック、南西の縁は低い手すり ----
+  box(S, es0, es1, et0, et1, G - 0.4, PY, C('#b9b6ae'), 'u');
+  hq(S, es0, es1, et0, et1, PY + 0.003, C('#cfc9bd'));
+  box(S, xs0, xs1, xt0, xt1, G - 0.4, PY, C('#b9b6ae'), 'u');   // 上りの線路 (中の線) が終わった先は、南西へ床を広げる
+  hq(S, xs0, xs1, xt0, xt1, PY + 0.003, C('#cfc9bd'));
+  hq(S, xs0, xs1, xt0, xt0 + 0.9, PY + 0.006, C('#e2b733'));
+  solid(xs0, xs1, xt0, xt1, G - 0.5, PY);
+  hq(S, es0, es1, et1 - 0.9, et1, PY + 0.006, C('#e2b733'));
+  solid(es0, es1, et0, et1, G - 0.5, PY);
+  wallC(es0, et1 + 0.1, es1, et1 + 0.1, PY, 1.2);   // 行き止まりの線路の側の見えない柵
+  for (let s = xs0 + 2; s < hs0 - 1; s += 6) { box(S, s - 0.03, s + 0.03, xt0, xt0 + 0.04, PY, PY + 1.05, C('#8e9296')); }
+  hq(S, xs0, xs1, xt0, xt0 + 0.04, PY + 1.05, C('#8e9296'));
+  wallC(xs0, xt0, xs1, xt0, PY, 1.1, 0.08);
+  // 屋根 (淡い青みの白。下の縁に細い梁、柱は線路の側と南西の側)
+  box(S, es0, hs0, xt0 - 1.0, et1 + 1.4, ROOF - 0.18, ROOF, CAN);
+  for (let s = es0 + 4; s < hs0 - 2; s += 12) {
+    for (const t of [xt0 + 0.3, et1 + 0.5]) { cyl(S, s, t, 0.17, PY, ROOF - 0.18, C('#9fb7c4'), 8); postC(s, t, 0.19, PY, ROOF); }
+    box(S, s - 0.1, s + 0.1, xt0 - 1.0, et1 + 1.4, ROOF - 0.42, ROOF - 0.18, C('#7fa5b8'));
+  }
+  // ---- 駅舎: 白い壁・緑の瓦の屋根・赤い柱 (竜宮城風)。床はホームと同じ高さ。壁は当たり判定の線 ----
+  box(S, hs0, hs1, ht0, ht1, G - 0.4, PY, C('#b9b6ae'), 'u');
+  hq(IN, hs0, hs1, ht0, ht1, PY + 0.003, FLOOR);
+  solid(hs0, hs1, ht0, ht1, G - 0.5, PY);
+  const wallQ = (s0, t0, s1, t1, hintOut) => {
+    const q = (B, c, hint) => B.quad(P(s0, t0, PY), P(s1, t1, PY), P(s1, t1, CEIL), P(s0, t0, CEIL), c, hint);
+    q(S, WALL, hintOut); q(IN, C('#efe9dc'), neg(hintOut));
+    wallC(s0, t0, s1, t1, PY, CEIL - PY + 0.3, 0.15);
+  };
+  const lowerWall = (s0, t0, s1, t1, y0, y1, hintOut) => { S.quad(P(s0, t0, y0), P(s1, t1, y0), P(s1, t1, y1), P(s0, t0, y1), WALL, hintOut); };
+  wallQ(hs0, ht0, hs1, ht0, neg(TD)); wallQ(hs0, ht1, hs1, ht1, TD);                                 // 南西・北東の側の壁
+  wallQ(hs0, ht0, hs0, op0, neg(SD)); wallQ(hs0, op1, hs0, ht1, neg(SD));                             // 北西の壁 (ホームへの口は open)
+  wallQ(hs1, ht0, hs1, dt0, SD); wallQ(hs1, dt1, hs1, ht1, SD);                                       // 南東の壁 (出口の口は dt0 〜 dt1)
+  // 出口の口の上の壁と、ガラスの扉 (開いたまま。ガラスの面だけ脇に)
+  S.quad(P(hs1, dt0, PY + 3.2), P(hs1, dt1, PY + 3.2), P(hs1, dt1, CEIL), P(hs1, dt0, CEIL), WALL, SD);
+  IN.quad(P(hs1, dt0, PY + 3.2), P(hs1, dt1, PY + 3.2), P(hs1, dt1, CEIL), P(hs1, dt0, CEIL), C('#efe9dc'), neg(SD));
+  // 天井と照明
+  hq(IN, hs0, hs1, ht0, ht1, CEIL, C('#f3efe6'), true);
+  const lamps = [];
+  for (let s = hs0 + 3; s < hs1 - 1; s += 5) for (let t = ht0 + 3; t < ht1 - 1; t += 5) lamps.push([s, t, CEIL - 0.04, 1.6, 0.4]);
+  // 赤い柱 (正面と側面の外側に 4 m ごと)
+  for (const t of [ht0, ht1]) for (let s = hs0; s <= hs1 + 0.01; s += (hs1 - hs0) / 4) { cyl(S, s, t, 0.28, PY, CEIL + 0.3, RED, 10); }
+  for (let t = ht0; t <= ht1 + 0.01; t += (ht1 - ht0) / 6) { if (t > dt0 - 0.5 && t < dt1 + 0.5) continue; cyl(S, hs1 + 0.15, t, 0.28, PY, CEIL + 0.3, RED, 10); }
+  for (const t of [dt0 - 0.3, dt1 + 0.3]) postC(hs1 + 0.15, t, 0.3, PY, CEIL);
+  // 屋根: 下の屋根 (庇を張り出した寄棟) と、その上の小さな屋根 (二重の屋根。金の棟飾り)
+  const oh = 1.6;
+  hip(RF, hs0 - oh, hs1 + oh, ht0 - oh, ht1 + oh, CEIL + 0.3, hs0 + 3, hs1 - 3, ht0 + 3, ht1 - 3, CEIL + 3.0, TILE, TILED);
+  box(S, hs0 + 3, hs1 - 3, ht0 + 3, ht1 - 3, CEIL + 3.0, CEIL + 4.6, WALL, 'ub');
+  const ms = (hs0 + hs1) / 2, mt = (ht0 + ht1) / 2;
+  hip(RF, hs0 + 2.4, hs1 - 2.4, ht0 + 2.4, ht1 - 2.4, CEIL + 4.6, ms - 1.2, ms + 1.2, mt - 1.2, mt + 1.2, CEIL + 7.4, TILE, TILED);
+  cyl(RF, ms, mt, 0.12, CEIL + 7.4, CEIL + 8.6, GOLD, 6);
+  for (const [s, t] of [[hs0 - oh, ht0 - oh], [hs0 - oh, ht1 + oh], [hs1 + oh, ht0 - oh], [hs1 + oh, ht1 + oh]]) cyl(RF, s, t, 0.14, CEIL + 0.3, CEIL + 1.1, GOLD, 6);   // 隅の飾り
+  // 駅名と案内
+  sign(text([['片瀬江ノ島駅', 78, 46, '#ffffff', 256], ['Katase-Enoshima Sta.', 30, 100, '#e6f2f8', 256]], '#2c8fc4', '#fff'), 512, 128, hs1 + 0.22, (dt0 + dt1) / 2, PY + 3.6, 5.6, 1.4, 1, true);
+  sign(text([['改札', 64, 50, '#fff', 40, 'left'], ['Ticket Gates', 28, 100, '#fff', 40, 'left']], '#2c8fc4', '#fff'), 384, 128, gs + 0.1, (gt0 + gt1) / 2, PY + 3.0, 3.2, 0.9, -1, true);
+  sign(text([['出口  江の島方面  →', 50, 64, '#fff', 40, 'left']], '#2f9a5c', '#fff'), 640, 128, hs1 - 0.06, (dt0 + dt1) / 2, PY + 2.7, 3.6, 0.7, -1, true);
+  sign(text([['小田急 片瀬江ノ島', 40, 44, '#1d5a84', 256], ['2・3番線', 36, 94, '#333', 256]], '#f4f4ee', '#333'), 512, 128, es0 + 2, et1 + 0.45, PY + 2.4, 3.2, 0.8, 1);
+  // ---- 改札: 改札機の列 (箱 + 青い光る板)。機械のあいだの通路は 0.95 m ----
+  for (let t = gt0 + 0.6; t < gt1 - 0.4; t += 1.35) {
+    box(S, gs - 0.5, gs + 0.5, t - 0.2, t + 0.2, PY, PY + 1.0, C('#8f979c'), '', C('#b9c1c6'));
+    hq(S, gs - 0.3, gs + 0.3, t - 0.2, t + 0.2, PY + 1.01, BLUE);
+    solid(gs - 0.5, gs + 0.5, t - 0.2, t + 0.2, PY - 0.1, PY + 1.0);
+  }
+  // 券売機 (南西の壁ぎわ) と案内板 (北東の壁ぎわ)
+  for (let s = gs + 5; s < hs1 - 4; s += 1.4) { box(S, s - 0.5, s + 0.5, ht0 + 0.05, ht0 + 0.85, PY, PY + 1.7, C('#3d6a8c'), '', C('#5b86a8')); solid(s - 0.5, s + 0.5, ht0 + 0.05, ht0 + 0.85, PY - 0.1, PY + 1.7); }
+  box(S, gs + 6, gs + 12, ht1 - 0.35, ht1 - 0.05, PY + 0.6, PY + 2.4, C('#2f4f66'));
+  // ---- 出口の階段 (駅舎の南東の口から駅前へ。PY から G へ) ----
+  const n = Math.max(6, Math.round((PY - G) / 0.17)), h = (PY - G) / n, RUN = 0.32;
+  for (let k = 1; k <= n; k++) {
+    const y = PY - k * h, s0 = hs1 + 0.3 + (k - 1) * RUN, s1 = s0 + RUN;
+    box(S, s0, s1, dt0 - 0.4, dt1 + 0.4, G - 0.3, y, C('#bdb7ab'), 'b');
+    hq(S, s1 - 0.06, s1, dt0 - 0.4, dt1 + 0.4, y + 0.004, C('#d9d2c2'));
+    solid(s0, s1, dt0 - 0.4, dt1 + 0.4, y - 0.3, y);
+  }
+  solid(hs1, hs1 + 0.3, dt0 - 0.4, dt1 + 0.4, PY - 0.3, PY);   // 口の敷居
+  // ---- 駅前の広場 (煉瓦色の舗装。縁石と、ヤシの木・街灯・ベンチ) ----
+  const paveY = G + 0.03;
+  for (let s = ps0; s < ps1; s += 3) for (let t = pt0; t < pt1; t += 3) hq(S, s, Math.min(s + 3, ps1), t, Math.min(t + 3, pt1), paveY, (Math.floor(s / 3) + Math.floor(t / 3)) % 2 ? PAVE : PAVE2);
+  const palm = (s, t, hgt) => {
+    cyl(S, s, t, 0.2, G, G + hgt, C('#8a6e4f'), 8); postC(s, t, 0.25, G, G + hgt);
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), y0 = G + hgt;
+      S.tri(P(s + ca * 0.2 - sa * 0.35, t + sa * 0.2 + ca * 0.35, y0 + 0.1), P(s + ca * 0.2 + sa * 0.35, t + sa * 0.2 - ca * 0.35, y0 + 0.1), P(s + ca * 3.0, t + sa * 3.0, y0 - 1.2), C('#4f7e38'), UP);
+    }
+  };
+  const palms = site.palms || [];
+  for (const [s, t, hgt] of palms) palm(s, t, hgt);
+  for (const [s, t] of (site.lamps || [])) { cyl(S, s, t, 0.07, G, G + 4.8, C('#6a6e72'), 6); lamps.push([s, t, G + 4.85, 0.5, 0.5]); postC(s, t, 0.1, G, G + 4.8); }
+  for (const [s, t] of (site.benches || [])) { box(S, s - 0.3, s + 0.3, t - 0.9, t + 0.9, G + 0.4, G + 0.5, C('#8a6a45')); box(S, s - 0.3, s - 0.25, t - 0.9, t + 0.9, G + 0.5, G + 0.95, C('#8a6a45')); solid(s - 0.3, s + 0.3, t - 0.9, t + 0.9, G, G + 0.9); }
+  // ---- 形をまとめる ----
+  const outMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
+  const inMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0.42 });
+  inMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb;'); };
+  const add = (B, mat, name, cast = true) => { if (!B.p.length) return; const m = new THREE.Mesh(B.geometry(), mat); m.name = name; m.castShadow = cast; m.receiveShadow = true; g.add(m); };
+  add(S, outMat, 'ext_site_out');
+  add(RF, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }), 'ext_site_roof');
+  add(IN, inMat, 'ext_site_in', false);
+  const lm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.05, 1), new THREE.MeshBasicMaterial({ color: COL.lamp }), lamps.length);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(fr.sx, fr.sz)), V = new THREE.Vector3(), Sc = new THREE.Vector3();
+  lamps.forEach(([s, t, y, ls_, lt_], i) => { const [x, z] = fr.xz(s, t); lm.setMatrixAt(i, M.compose(V.set(x, y, z), Q, Sc.set(lt_, 1, ls_))); });
+  lm.name = 'ext_site_lamps'; lm.computeBoundingSphere(); g.add(lm);
+  for (const m of signs) g.add(m);
+  world.addColliders(col, true);
+  g.userData.counts = { steps: n, lamps: lamps.length, colliders: col.poly.length + col.line.length + col.circle.length };
   return g;
 }
 
