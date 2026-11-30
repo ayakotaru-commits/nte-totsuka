@@ -58,6 +58,6 @@
 機能の仕組みは README の目次（`docs/readme/`）、園の計画は `PARK_PLAN.md`、駅を足す手順は `.claude/skills/rail-extension/SKILL.md`、長い計画と段階ごとの記録は `docs/history/plans/`（スキルには足さない）。
 
 ## ブランチ
-ここまでの作業は `main` に入っている（プルリクエスト #1・#2 と、ローカルでマージした `feature/humanoid-character`・`feature/road-markings`・`feature/terrain-2m`）。`main` が最新。 大船駅と大船観音 (landmark-extension の試運転) はプルリクエスト #120 で `main` に入れた。 大船観音の作り直し (作り込み・橋上駅舎の出口・外観) は `landmark/ofuna-kannon-redo` のプルリクエストで `main` に入れた。 日本武道館 (九段下駅から徒歩。工程 0〜4) はプルリクエストで `main` に入れた (`claude/gifted-planck-p4hfxi`)。
+ここまでの作業は `main` に入っている（プルリクエスト #1・#2 と、ローカルでマージした `feature/humanoid-character`・`feature/road-markings`・`feature/terrain-2m`）。`main` が最新。 大船駅と大船観音 (landmark-extension の試運転) はプルリクエスト #120 で `main` に入れた。 大船観音の作り直し (作り込み・橋上駅舎の出口・外観) は `landmark/ofuna-kannon-redo` のプルリクエストで `main` に入れた。 日本武道館 (九段下駅から徒歩。工程 0〜4) はプルリクエストで `main` に入れた (`claude/gifted-planck-p4hfxi`)。 江の島シーキャンドル (片瀬江ノ島駅から徒歩。工程 0〜4) はプルリクエスト #169 で `main` に入れた (`claude/adoring-brown-gllo1q`)。
 クラウドのセッションでは作業ブランチ名が指定される。そのブランチのプルリクエストがマージ済みなら、`main` の最新から作り直して始める。
 プルリクエストは頼まれたときだけ作る。
