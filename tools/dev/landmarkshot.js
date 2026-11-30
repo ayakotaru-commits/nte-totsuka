@@ -34,6 +34,17 @@ const VIEWS_BUDOKAN = [
   { name: 'b7_warp', at: [26, 54], look: [-0.43, -0.9], pitch: 0.08, dist: 14 },   // ミニマップの★のワープ先
 ];
 
+// 江の島シーキャンドル (塔の中心の地面が原点。+t = 正面 = 島の参道から来る向き)。eye/lookAt = [s, 地面からの高さ, t] でカメラを直接置く (高い塔用)
+const VIEWS_ENOSHIMA = [
+  { name: 'e1_front', eye: [8, 8, 62], lookAt: [0, 30, 0] },            // 正面の遠景 (写真 Enoshima Sea Candle.jpg の構図に近い: 下から見上げ)
+  { name: 'e2_top', eye: [14, 38, 40], lookAt: [0, 46, 0] },            // 展望フロアと屋外展望台
+  { name: 'e3_base', eye: [0, 3, 24], lookAt: [0, 4, 0] },              // 入口・テラス・前庭
+  { name: 'e4_side', eye: [-50, 14, 30], lookAt: [0, 30, 0] },          // 斜め
+  { name: 'e5_aerial', eye: [30, 75, 75], lookAt: [0, 10, 0] },         // 上空から (前庭・温室遺構)
+  { name: 'e6_warp', at: [0, 15], look: [0, -1], pitch: 0.05, dist: 7 },   // ミニマップの★のワープ先
+  { name: 'e7_photo_b', eye: [3, 33, 38], lookAt: [0, 44, 0] },        // 写真 b・c の構図 (上部のアップ)
+];
+
 (async () => {
   const args = process.argv.slice(2);
   const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : (args.splice(i, 2)[1] || true); };
@@ -41,6 +52,7 @@ const VIEWS_BUDOKAN = [
   const night = args.includes('--night'); if (night) args.splice(args.indexOf('--night'), 1);
   const lmName = flag('--name') || '大船観音';
   const only = flag('--only');
+  const window_cam_restore = true;
   const [out] = args;
   if (!out) { console.error('usage: node tools/dev/siteshot.js <出力フォルダ> [--name 大船観音] [--only 名前,..] [--night]'); process.exit(1); }
   fs.mkdirSync(out, { recursive: true });
@@ -77,8 +89,20 @@ const VIEWS_BUDOKAN = [
   await page.evaluate(() => { window.__trains.hold = Date.now() / 1000; });
   const frames = (n) => page.evaluate((n) => new Promise((r) => { let k = 0; const fn = () => (++k >= n ? r() : requestAnimationFrame(fn)); requestAnimationFrame(fn); }), n);
   const extIdle = async () => { for (let k = 0; k < 200; k++) { await frames(2); if (await page.evaluate(() => !window.__railext || window.__railext.stats.idle)) return; } console.log('区間の読み込みが終わらない'); };
-  for (const v of (lm.look === 'budokan' ? VIEWS_BUDOKAN : VIEWS)) {
+  for (const v of (lm.look === 'budokan' ? VIEWS_BUDOKAN : lm.look === 'enoshima_sea_candle' ? VIEWS_ENOSHIMA : VIEWS)) {
     if (only && !only.split(',').includes(v.name)) continue;
+    if (v.eye) {   // カメラを直接置く (塔の座標 [s, 地面からの高さ, t])
+      const [ex, ez] = XZ(v.eye[0], v.eye[2]), [lx0, lz0] = XZ(v.lookAt[0], v.lookAt[2]);
+      await page.evaluate(([x, z]) => window.__ride.place(x, 0, z, 0), [lx0, lz0]);
+      await frames(3); await extIdle();
+      await page.evaluate(([e, l]) => { const c = window.__g.cam; if (!window.__g.camUpdate) window.__g.camUpdate = c.update; c.update = () => {}; c.camera.position.set(...e); c.camera.lookAt(...l); },
+        [[ex, lm.gy + v.eye[1], ez], [lx0, lm.gy + v.lookAt[1], lz0]]);
+      await frames(3); await page.waitForTimeout(2000);
+      await page.screenshot({ path: path.join(out, v.name + '.png'), timeout: 300000 });
+      console.log('shot', v.name);
+      continue;
+    }
+    if (window_cam_restore) await page.evaluate(() => { const g = window.__g; if (g.camUpdate) g.cam.update = g.camUpdate; });
     const [x, z] = XZ(...v.at), y = lm.gy;
     const [lx, lz] = [fs_[0] * v.look[0] + ft[0] * v.look[1], fs_[1] * v.look[0] + ft[1] * v.look[1]];
     const face = Math.atan2(lx, lz);
