@@ -1555,7 +1555,7 @@ def main(routes_only=None, region=None):
 
     out_path = OUT_REGION if RG else OUT
     out_path.write_text(json.dumps({
-        "source": "国土地理院ベクトルタイル・標高タイル、国土交通省 PLATEAU 横浜市 (2024)・鎌倉市 (2024)・川崎市 (2022)・東京都 23 区 (2020)",
+        "source": "国土地理院ベクトルタイル・標高タイル、国土交通省 PLATEAU 横浜市 (2024)・鎌倉市 (2024)・川崎市 (2022)・東京都 23 区 (2020)、木の位置: 神奈川県 3次元点群 (CC BY 4.0)・東京都デジタルツイン実現プロジェクト 区部点群 (CC BY)・OpenStreetMap contributors 千葉県 (ODbL)",
         "routes": out_routes, "stations": stations, "terrain": terrain, "coarse": coarse, "buildings": buildings, **({"detail_buildings": detail_buildings} if detail_buildings else {}), **({"detail_cover": detail_cover} if detail_cover else {}), **({"detail_props": detail_props} if detail_props else {}), **({"detail_bridges": detail_bridges} if detail_bridges else {}),
         "poles": poles, "roads": out_roads, **({"walks": out_walks} if out_walks else {}), "trees": trees, "portals": portals, **({"piers": piers} if piers else {}),
         **({"landmarks": lmarks} if lmarks else {}),

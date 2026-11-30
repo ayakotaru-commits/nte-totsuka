@@ -46,7 +46,7 @@ description: 線路を地図の外へ延ばして、電車で行ける駅を足�
      - `inner` = `outer` の反対 (反対の向きの線の側の隣の線路との間)。`only: "west"` (east / north / south) で上下線のうちその側の 1 本だけにする。品川: 上り 6 番線は `outer` の west (5・6)、下り 12 番線は `inner` の east (11・12)。東京: 上り 8 番線は `outer` の west (7・8)、下り 10 番線は `inner` の east (9・10)
      - 止まる位置はホームごとに、そのホームに接する道筋に付く (`outer` は 1 本ずつ)。`ride.js` は電車の中央からいちばん近いホームに結び付けるので、コードはそのまま動く
    - **線路が十数本並ぶ大きい駅で、正しい番線を通らないとき** (品川の下り線が 8 番線に入った): `"via": [{"line": "tokaido", "side": "east", "lat", "lon"}]` (extension に書く)。その線の上下線のうち `side` の側の道筋が、その点の 3 m 以内を通る線を通る。点は断面 (下の「はまった所」) で番線を読んで決める。`python tools/rail_ext.py --routes <json>` で道筋と駅だけを 30 秒ほどで作り直して確かめられる
-4. **実行**: `python tools/rail_ext.py` (初回はタイル・PLATEAU・標高タイルを取るので数分。キャッシュは `data/raw/gsi_ext`・`data/raw/plateau`・`data/raw/dem`)
+4. **実行**: 先に `python tools/ext_trees.py` (木。神奈川県・東京都区部の高架 = 点群、千葉県 = OSM。取り済みは飛ばす。`data/ext_trees.json` をコミット。範囲外は決まりで散らす木)、その後 `python tools/rail_ext.py` (初回はタイル・PLATEAU・標高タイルを取るので数分。キャッシュは `data/raw/gsi_ext`・`data/raw/plateau`・`data/raw/dem`)
    出力で確かめる: 各道筋の `+◯ m` と `端のずれ` (2 m 程度まで)、`◯◯駅: ... 2 本の間 ◯ m` (島式なら 9〜15 m)、`注意: 同じ線路を通る` が出ないこと、`坑口` の数
 5. **平面図で見る**: `python tools/rail_ext.py --plot <png>` (線: 東海道 = 橙・横須賀 = 青・貨物 = 灰、ホーム = 赤、坑口 = 黒丸)。線が途中で切れていないか、ホームが上下線の間にあるか
 6. **ゲームで確かめる**:
