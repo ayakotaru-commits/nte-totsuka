@@ -44,6 +44,7 @@ PLATEAU_SRC = [
     ("yokohama", ZIP_URL),   # 横浜市 2024
     ("kawasaki", "https://assets.cms.plateau.reearth.io/assets/40/25bd0a-f174-4f55-a9bd-0e6868ece0ae/14130_kawasaki-shi_city_2022_citygml_4_op.zip"),   # 川崎市 2022
     ("kamakura", "https://assets.cms.plateau.reearth.io/assets/24/fdd285-69b7-4ded-acab-5182de9a966a/14204_kamakura-shi_city_2024_citygml_1_op.zip"),   # 鎌倉市 2024 (大船)
+    ("fujisawa", "https://assets.cms.plateau.reearth.io/assets/f6/937d63-b787-4319-a5a5-bedcafde2cc7/14205_fujisawa-shi_city_2025_citygml_1_op.zip"),   # 藤沢市 2025 (藤沢・片瀬江ノ島)
     ("tokyo23", "https://assets.cms.plateau.reearth.io/assets/ec/d51c64-a47f-4a56-aa64-340d1d3c720b/13100_tokyo23-ku_2020_citygml_4_2_op.zip"),   # 東京都 23 区 2020
 ]
 from mvt import decode
