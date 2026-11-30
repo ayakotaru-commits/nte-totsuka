@@ -40,3 +40,5 @@
 `pip install remotezip` (numpy・Pillow も使う)。**工程 2・3**: `python tools/detail_data.py --landmark <名前>` (点群・航空写真を範囲だけ。44 秒) → `python tools/rail_ext.py --region <名前>` (区間だけ。取るデータも範囲だけ)。**工程 1・4** だけ `python tools/ext_trees.py` (木。点群・OSM を取る。東京の高架区間 約 86 図郭で約 20 分、神奈川 約 69 図郭で約 40 分。通信が切れたら同じコマンドで再開) → `python tools/rail_ext.py` (全部。東京まで約 18 分、PLATEAU 約 4 GB。取得済みなら 3 分)。地図の中を触る工程だけ `fetch_*.py` 全部。
 全部の作り直し (工程 1・4) の前に、`python tools/ext_trees.py` (木。点群の図郭・OSM の升目は取り済みなら飛ばす。新しいセッションの `data/raw` は空なので、`data/ext_trees.json` が git に入っていても、**線路を延ばしたときだけ**回せばよい。延ばさない工程なら git の `data/ext_trees.json` をそのまま使う) と、作り込みのあるランドマーク**全部**の `detail_data.py --landmark` を回す (無い所は作り込みが空になり区間が変わる)。区間だけの結果は電柱の印が全部と違う (#150) ので、コミットは全部の結果を正とする。
 一致の確認: `cp -r public/data/rail_ext <控え>` → 作り直し → `diff -r`。区間だけの仕組みと限界は `landmark-speedup.md`。
+
+**注意 (2026-11-30, #182)**: 新しい環境で `detail_data.py --landmark 大船観音` → `rail_ext.py --region 大船観音` (13 分 37 秒) を回すと、コミット済みの `c_-1_5.json` (木 2209 → 2204・建物 103 → 105・地面) と `index.json` が一致しない。`--region` の `diff -r` の合格は、まず同じ環境で 2 回回した結果の一致と、差が木・建物・地面の範囲に収まることで見る。原因は #182。
