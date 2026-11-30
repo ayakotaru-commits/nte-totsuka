@@ -63,7 +63,8 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
     for (let i = 1; i < pts.length; i++) {
       const [tx, tz] = pts[i];
       let ok = false, k = 0;
-      for (; k < 25 / dt; k++) {
+      const limit = Math.max(25, Math.hypot(tx - pl.pos.x, tz - pl.pos.z) / 3);   // 1 点 25 秒まで (長い橋の上は点が遠いので、3 m/秒で足りる分)
+      for (; k < limit / dt; k++) {
         const dx = tx - pl.pos.x, dz = tz - pl.pos.z, d = Math.hypot(dx, dz);
         if (d < 1.2) { ok = true; break; }
         if (k % 60 === 59) {   // 2 秒で 0.3 m も進まないとき: 角に引っかかったとみなし、目標の方へ 1 m 置き直す (手すりの角を切る歩き方の都合。回数と場所を記録する)
