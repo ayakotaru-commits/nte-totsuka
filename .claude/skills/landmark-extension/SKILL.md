@@ -49,6 +49,8 @@ description: ランドマーク名を言われたら、最寄り駅を調べ、�
 `rail-extension` の「駅を足す手順」(新しい線・地下鉄はそれぞれの節) のとおり: 設定 `data/rail_ext_config.json` → `python tools/rail_ext.py` (全部) → `--plot` → `ridecheck.js --station <駅> --line <線>` (線ごと。2 つ同時に動かさない。**線路を新しく延ばした回だけ全部のモード**、駅の出口だけの回は `--quick`) → `rideshot.js`。確かめるのは新しい駅と代表の駅だけ。
 ホームは駅の中心の断面 (軌道の間の m) で決める。島式で外側の隣に別の線を拾うときは `only: west`/`east` で 1 面ずつ書く。
 
+- **木は点群の実測にする** (神奈川県の側。2026-11 追加。仕組みは `docs/history/trees-sky.md`): 線路を延ばす・駅を足したら、`python tools/rail_ext.py` の**前に** `python tools/ext_trees.py` を回す (新しい線路から 400 m 以内の図郭だけを足す。取り済みの図郭は飛ばす。1 図郭 約 1 分・zip 約 90 MB、通信が切れたら同じコマンドで再開) → `data/ext_trees.json` を一緒にコミット。回さないと、新しい範囲の木は決まりで散らす昔の木 (実物の位置でない) になる。東京・千葉は点群が無いので、どちらにしても散らす木。描き方 (葉の板) は自動で戸塚と同じになる。確認は `node tools/dev/landmarkshot.js` の空撮 (`k4_aerial` 相当) で、木が高さ・形の違う葉の板で並ぶか。
+
 - **駅の出口** (#134。設計書の 5): 設定の駅に `site` を書き、ホーム → 階段 → 改札 → 駅前 → 道筋の始まりまで歩けるようにする。位置は航空写真と Mapillary で決める (舞浜と同じ)。床・階段・壁・手すりの当たり判定も入れ、`sitecheck.js` で確かめる。作り・`stationsite.js` の形は `sources.md`。
 
 ## 工程 2: 街並みと作り込み
@@ -84,6 +86,6 @@ description: ランドマーク名を言われたら、最寄り駅を調べ、�
 - **文脈が 20 万トークンを超えたら**、そこまでの記録を書いてプッシュし、次のセッションに引き継ぐ (`get_session` の `context_usage`。大船観音の 2b は 30 万まで膨らみ、全体の半分強を使った)。ただし小さい工程は分けない (分けるたびにスキル・設計書・記録の読み直しが要る)。
 
 ## 新しいセッションの準備
-`pip install remotezip` (numpy・Pillow も使う)。**工程 2・3**: `python tools/detail_data.py --landmark <名前>` (点群・航空写真を範囲だけ。44 秒) → `python tools/rail_ext.py --region <名前>` (区間だけ。取るデータも範囲だけ)。**工程 1・4** だけ `python tools/rail_ext.py` (全部。東京まで約 18 分、PLATEAU 約 4 GB。取得済みなら 3 分)。地図の中を触る工程だけ `fetch_*.py` 全部。
-全部の作り直し (工程 1・4) の前に、作り込みのあるランドマーク**全部**の `detail_data.py --landmark` を回す (無い所は作り込みが空になり区間が変わる)。区間だけの結果は電柱の印が全部と違う (#150) ので、コミットは全部の結果を正とする。
+`pip install remotezip` (numpy・Pillow も使う)。**工程 2・3**: `python tools/detail_data.py --landmark <名前>` (点群・航空写真を範囲だけ。44 秒) → `python tools/rail_ext.py --region <名前>` (区間だけ。取るデータも範囲だけ)。**工程 1・4** だけ `python tools/ext_trees.py` → `python tools/rail_ext.py` (全部。東京まで約 18 分、PLATEAU 約 4 GB。取得済みなら 3 分)。地図の中を触る工程だけ `fetch_*.py` 全部。
+全部の作り直し (工程 1・4) の前に、`python tools/ext_trees.py` (木。取り済みの図郭は飛ばす) と、作り込みのあるランドマーク**全部**の `detail_data.py --landmark` を回す (無い所は作り込みが空になり区間が変わる)。区間だけの結果は電柱の印が全部と違う (#150) ので、コミットは全部の結果を正とする。
 一致の確認: `cp -r public/data/rail_ext <控え>` → 作り直し → `diff -r`。区間だけの仕組みと限界は `landmark-speedup.md`。
