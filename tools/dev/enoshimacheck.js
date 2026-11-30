@@ -53,6 +53,7 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
   // 道筋の始めに置く (地図のワープと同じ warpTo)。区間を読み終わるまで待つ
   await page.evaluate(([x, z]) => window.__g.warpTo(x, z), route[0]);
   await frames(3); await extIdle();
+  if (!fromPlaza) { await page.evaluate(([x, y, z]) => window.__ride.place(x, y, z, 0), [route[0][0], f.py + 0.1, route[0][1]]); await frames(3); }   // ホームの上に置く (warpTo は地面に置く)
   // 歩く: 点ごとに最大 maxT 秒。進めなかった所 (引っかかり) は止まった位置を返す。歩きながら区間を読む (毎コマではなく 1 秒ごとに待つ)
   const res = await page.evaluate((pts) => {
     const g = window.__g, pl = g.player, dt = 1 / 30, out = [];
