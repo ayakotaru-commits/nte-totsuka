@@ -1359,13 +1359,22 @@ def main(routes_only=None, region=None):
             detail_bridges.append(bridge_of(dense, w, gs[0], gs[-1], 0, len(dense) - 1))
             continue
         # 海の上を渡る長い橋 (江の島弁天橋。設定 landmarks の sea_bridge: true の作り込みの範囲だけ): 水面 (標高タイルに値が無い所 = -REF) の点が 6 つ以上あり、
-        # 端が水の上か 40 点 (80 m) 以上が水面の線は、線全体を路面にする (上の「岸と岸」の探し方は 80 m までなので届かない)。路面の高さは、水の上の端は水面 + 3.9 m、岸の端はその地面の高さ
+        # 端が水の上か 40 点 (80 m) 以上が水面の線は、線全体を路面にする (上の「岸と岸」の探し方は 80 m までなので届かない)。路面の高さは、端の地面の高さ (水の上の端は、先に出てくる岸の高さ。無ければ水面 + 3.9 m)
         if any(zn[5] in sea_dirs and detail_in(zn, x, z) for x, z in dense for zn in zones_b):
             nw = sum(1 for g_ in gs if g_ <= -REF + 0.05)
             wet = lambda g_: g_ <= -REF + 2.5
             if nw >= 40 or (nw >= 6 and (wet(gs[0]) or wet(gs[-1]))):
-                hd = lambda g_: -REF + 3.9 if wet(g_) else g_
-                detail_bridges.append(bridge_of(dense, w, hd(gs[0]), hd(gs[-1]), 0, len(dense) - 1))
+                def hd(g_, a_, b_):   # 水の上の端は、その先 (線の延長 120 m まで) で最初に出てくる岸の高さ。無ければ水面 + 3.9 m
+                    if not wet(g_):
+                        return g_
+                    ex, ez = a_[0] - b_[0], a_[1] - b_[1]
+                    el = math.hypot(ex, ez) or 1.0
+                    for d_ in range(4, 121, 4):
+                        h_ = dem0(a_[0] + ex / el * d_, a_[1] + ez / el * d_)
+                        if not wet(h_):
+                            return h_
+                    return -REF + 3.9
+                detail_bridges.append(bridge_of(dense, w, hd(gs[0], dense[0], dense[min(5, len(dense) - 1)]), hd(gs[-1], dense[-1], dense[max(0, len(dense) - 6)]), 0, len(dense) - 1))
                 continue
         # 岸 = 前後の点を結んだ線より 2.5 m 以上低い点が続く区間の、両側の点
         i = 1
