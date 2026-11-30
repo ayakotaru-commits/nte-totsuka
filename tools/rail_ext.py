@@ -44,6 +44,7 @@ PLATEAU_SRC = [
     ("yokohama", ZIP_URL),   # 横浜市 2024
     ("kawasaki", "https://assets.cms.plateau.reearth.io/assets/40/25bd0a-f174-4f55-a9bd-0e6868ece0ae/14130_kawasaki-shi_city_2022_citygml_4_op.zip"),   # 川崎市 2022
     ("kamakura", "https://assets.cms.plateau.reearth.io/assets/24/fdd285-69b7-4ded-acab-5182de9a966a/14204_kamakura-shi_city_2024_citygml_1_op.zip"),   # 鎌倉市 2024 (大船)
+    ("fujisawa", "https://assets.cms.plateau.reearth.io/assets/f6/937d63-b787-4319-a5a5-bedcafde2cc7/14205_fujisawa-shi_city_2025_citygml_1_op.zip"),   # 藤沢市 2025 (藤沢・片瀬江ノ島)
     ("tokyo23", "https://assets.cms.plateau.reearth.io/assets/ec/d51c64-a47f-4a56-aa64-340d1d3c720b/13100_tokyo23-ku_2020_citygml_4_2_op.zip"),   # 東京都 23 区 2020
 ]
 from mvt import decode
@@ -923,8 +924,9 @@ def build_own_line(L, tracks, grid, lines):
     n_cars = L.get("cars", 10)
     for er in routes:
         er["cars"] = n_cars
-        er["first_rest"] = er["dir"] == "out" and bool(sts[0].get("terminal"))
-        er["last_term"] = er["dir"] == "in" and bool(sts[0].get("terminal"))
+        t0, t1 = bool(sts[0].get("terminal")), bool(sts[-1].get("terminal_end"))   # terminal = 最初の駅が終点、terminal_end = 最後の駅が終点 (頭端式。片瀬江ノ島)
+        er["first_rest"] = (er["dir"] == "out" and t0) or (er["dir"] == "in" and t1)
+        er["last_term"] = (er["dir"] == "in" and t0) or (er["dir"] == "out" and t1)
     return routes, stations
 
 
@@ -1325,6 +1327,7 @@ def main(routes_only=None, region=None):
     # 路面 = 岸と岸の間を結んだ高さ [幅, [x, z, y], ...] (2 m おき)。railext.js が桁・高欄を作り、歩ける当たり判定も入れる
     detail_bridges = []
     zones_b = zones_all
+    sea_dirs = {ROOT / "data" / "raw" / "ext" / lm["look"] for lm in cfg.get("landmarks", []) if lm.get("sea_bridge")}
 
     def bridge_of(pts, w, g0, g1, i0, i1):
         """pts の i0〜i1 番目の点 (2 m おきに引き直した列) を、高さ g0 → g1 の路面にする"""
@@ -1355,6 +1358,24 @@ def main(routes_only=None, region=None):
         if pr.get("vt_lvorder", 0) == 1:
             detail_bridges.append(bridge_of(dense, w, gs[0], gs[-1], 0, len(dense) - 1))
             continue
+        # 海の上を渡る長い橋 (江の島弁天橋。設定 landmarks の sea_bridge: true の作り込みの範囲だけ): 水面 (標高タイルに値が無い所 = -REF) の点が 2 つ以上あり、
+        # 端が水の上か 40 点 (80 m) 以上が水面の線は、線全体を路面にする (上の「岸と岸」の探し方は 80 m までなので届かない)。路面の高さは、端の地面の高さ (水の上の端は、先に出てくる岸の高さ。無ければ水面 + 3.9 m)
+        if any(zn[5] in sea_dirs and detail_in(zn, x, z) for x, z in dense for zn in zones_b):
+            nw = sum(1 for g_ in gs if g_ <= -REF + 0.05)
+            wet = lambda g_: g_ <= -REF + 2.5
+            if nw >= 40 or (nw >= 2 and (wet(gs[0]) or wet(gs[-1]))):
+                def hd(g_, a_, b_):   # 水の上の端は、その先 (線の延長 120 m まで) で最初に出てくる岸の高さ。無ければ水面 + 3.9 m
+                    if not wet(g_):
+                        return g_
+                    ex, ez = a_[0] - b_[0], a_[1] - b_[1]
+                    el = math.hypot(ex, ez) or 1.0
+                    for d_ in range(4, 121, 4):
+                        h_ = dem0(a_[0] + ex / el * d_, a_[1] + ez / el * d_)
+                        if not wet(h_):
+                            return h_
+                    return -REF + 3.9
+                detail_bridges.append(bridge_of(dense, w, hd(gs[0], dense[0], dense[min(5, len(dense) - 1)]), hd(gs[-1], dense[-1], dense[max(0, len(dense) - 6)]), 0, len(dense) - 1))
+                continue
         # 岸 = 前後の点を結んだ線より 2.5 m 以上低い点が続く区間の、両側の点
         i = 1
         while i < len(dense) - 1:
