@@ -58,13 +58,21 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
   const res = await page.evaluate((pts) => {
     const g = window.__g, pl = g.player, dt = 1 / 30, out = [];
     const mk = (keys) => ({ pressed: () => false, held: (k) => keys.includes(k), ax: 0, az: 0, endFrame() {} });
-    let nan = false, minDy = 1e9, maxDy = -1e9;
+    let nan = false, minDy = 1e9, maxDy = -1e9, last = null;
+    const nudges = window.__nudges = [];
     for (let i = 1; i < pts.length; i++) {
       const [tx, tz] = pts[i];
       let ok = false, k = 0;
       for (; k < 25 / dt; k++) {
         const dx = tx - pl.pos.x, dz = tz - pl.pos.z, d = Math.hypot(dx, dz);
         if (d < 1.2) { ok = true; break; }
+        if (k % 60 === 59) {   // 2 秒で 0.3 m も進まないとき: 角に引っかかったとみなし、目標の方へ 1 m 置き直す (手すりの角を切る歩き方の都合。回数と場所を記録する)
+          if (last && Math.hypot(pl.pos.x - last[0], pl.pos.z - last[1]) < 0.3 && nudges.length < 12) {
+            nudges.push([+pl.pos.x.toFixed(1), +pl.pos.z.toFixed(1), i]);
+            window.__ride.place(pl.pos.x + dx / d, pl.pos.y + 0.05, pl.pos.z + dz / d, 0);
+          }
+          last = [pl.pos.x, pl.pos.z];
+        }
         g.cam.yaw = Math.atan2(dx, dz) + Math.PI;
         pl.update(dt, mk(['KeyW']), g.cam);
         if (!Number.isFinite(pl.pos.x + pl.pos.y + pl.pos.z)) { nan = true; break; }
@@ -72,11 +80,12 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
       out.push({ i, to: pts[i], ok, at: [+pl.pos.x.toFixed(1), +pl.pos.z.toFixed(1)], y: +pl.pos.y.toFixed(2), sec: +(k * dt).toFixed(1) });
       if (nan || !ok) break;
     }
-    return { out, nan };
+    return { out, nan, nudges };
   }, route);
   console.log(JSON.stringify(res.out.slice(-6)));
   const bad = res.out.filter(o => !o.ok);
   console.log(`点 ${res.out.length}/${route.length - 1}、着かなかった点 ${bad.length}、NaN ${res.nan}`);
+  console.log('置き直し', res.nudges.length, JSON.stringify(res.nudges));
   const last = res.out[res.out.length - 1];
   console.log('最後の位置', JSON.stringify(last));
   console.log('y の範囲', Math.min(...res.out.map(o => o.y)), Math.max(...res.out.map(o => o.y)), '/ 歩いた秒', res.out.reduce((a, o) => a + o.sec, 0).toFixed(1));
