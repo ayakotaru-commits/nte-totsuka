@@ -16,7 +16,8 @@
   buildings: 線路の近くの建物 [[[[x, z], ...] 輪郭, 足元の y, 高さ, 下端 (線路をまたぐ駅舎など。0 = 地面から)], ...]
   poles:    架線柱 [[x, y, z, 向き], ...]
   roads:    道路 [[幅 m, x0, z0, x1, z1, ...], ...] (国土地理院の道路中心線。高架は除く)
-  trees:    木 [[x, y, z, 大きさ], ...] (建物・線路・道路から離れた所に、決まりで散らす。実物の位置ではない)
+  trees:    木 [[x, y, z, 大きさ (高さ / 6.8 m), 乱数, 種類?, 幅 x100?], ...]。神奈川県の側は点群の実測 (data/ext_trees.json = tools/ext_trees.py。種類・幅つき)、
+            それ以外 (東京・千葉。点群が無い) は建物・線路・道路から離れた所に決まりで散らす (実物の位置ではない)
   portals:  トンネルの坑口 [[x, y (レールの下), z, 向き (トンネルの外へ), 幅], ...]
 区間だけ (--region): 範囲を 1 km の区間の升目 (rail_ext_split.CH) に広げ、その区間のファイルだけを作る (ほかの区間のファイルは触らない)。
   道筋・駅・index.json は全部の線で同じに作る (安い)。取るデータ・計算は範囲 + 余白だけ: 細かい地形・粗い地形の標高 (範囲の外は 0 / 値なし)・建物の GML (範囲のメッシュだけ)・
@@ -1451,6 +1452,9 @@ def main(routes_only=None, region=None):
             for j in range(int((z - 10) // 5), int((z + 10) // 5) + 1):
                 tgrid.add((i, j))
     trees = []
+    ext_d = load_ext_trees()
+    ext_rects = [m["rect"] for m in ext_d["meshes"]] if ext_d else []
+    ext_cov = lambda x, z: any(r[0] <= x < r[2] and r[1] <= z < r[3] for r in ext_rects)
     for row in rows:
         j, i0 = row[0], row[1]
         if j % 2:
@@ -1471,12 +1475,25 @@ def main(routes_only=None, region=None):
                 continue
             if lmarks and any(landmark_in(m, x, z, "clear_trees") for m in lmarks):
                 continue
+            if ext_cov(x, z):
+                continue   # 点群の木 (ext_trees) がある範囲は、実測だけ
             if zone_data and any(detail_in(zd[0], x, z) for zd in zone_data):
                 continue   # 作り込みの範囲は点群の実際の木 (detail_trees)
             v = dem(x, z)
             trees.append([round(x, 1), round(v or 0, 1), round(z, 1), round(0.75 + (hsh % 53) / 53 * 0.6, 2)])
-    trees += [t for t in detail_trees if not (lmarks and any(landmark_in(m, t[0], t[2], "clear_trees") for m in lmarks))]
-    print(f"木: {len(trees)} (作り込み {len(detail_trees)})")
+    trees += [t for t in detail_trees if not (lmarks and any(landmark_in(m, t[0], t[2], "clear_trees") for m in lmarks)) and not ext_cov(t[0], t[2])]
+    n_lidar = 0
+    if ext_d:
+        def tree_ok(x, z):
+            if not in_rg(x, z, 1.0) or inside_map(x, z, -10):
+                return False
+            if sites and any(site_in(f, x, z, "clear", 3.0) for f in sites):
+                return False
+            return not (lmarks and any(landmark_in(m, x, z, "clear_trees") for m in lmarks))
+        lt = lidar_tree_list(ext_d["trees"], rows, x0, z0, [b[0] for b in buildings] + [d["outer"] for d in detail_buildings], out_roads, trackP, tree_ok)
+        trees += [[x, round(dem(x, z) or 0, 1), z, s_, i_, k_, w_] for x, z, s_, i_, k_, w_ in lt]
+        n_lidar = len(lt)
+    print(f"木: {len(trees)} (作り込み {len(detail_trees)}、点群の実測 {n_lidar})")
 
     # ---------- トンネルの坑口: 地形がレールの下面より TUNNEL_D m 以上高くなる所 ----------
     portals = []
@@ -1538,7 +1555,7 @@ def main(routes_only=None, region=None):
 
     out_path = OUT_REGION if RG else OUT
     out_path.write_text(json.dumps({
-        "source": "国土地理院ベクトルタイル・標高タイル、国土交通省 PLATEAU 横浜市 (2024)・鎌倉市 (2024)・川崎市 (2022)・東京都 23 区 (2020)",
+        "source": "国土地理院ベクトルタイル・標高タイル、国土交通省 PLATEAU 横浜市 (2024)・鎌倉市 (2024)・川崎市 (2022)・東京都 23 区 (2020)、木の位置: 神奈川県 3次元点群 (CC BY 4.0)・東京都デジタルツイン実現プロジェクト 区部点群 (CC BY)・OpenStreetMap contributors 千葉県 (ODbL)",
         "routes": out_routes, "stations": stations, "terrain": terrain, "coarse": coarse, "buildings": buildings, **({"detail_buildings": detail_buildings} if detail_buildings else {}), **({"detail_cover": detail_cover} if detail_cover else {}), **({"detail_props": detail_props} if detail_props else {}), **({"detail_bridges": detail_bridges} if detail_bridges else {}),
         "poles": poles, "roads": out_roads, **({"walks": out_walks} if out_walks else {}), "trees": trees, "portals": portals, **({"piers": piers} if piers else {}),
         **({"landmarks": lmarks} if lmarks else {}),
@@ -1933,6 +1950,67 @@ def simplify(r):
     for p in r:
         if not out or math.hypot(p[0] - out[-1][0], p[1] - out[-1][1]) > 0.3:
             out.append(p)
+    return out
+
+
+EXT_TREES = ROOT / "data" / "ext_trees.json"
+
+
+def load_ext_trees():
+    """tools/ext_trees.py が作った点群の木 (神奈川県の側)。無ければ None (全部、決まりで散らす昔の木)"""
+    if not EXT_TREES.exists():
+        return None
+    return json.loads(EXT_TREES.read_text(encoding="utf-8"))
+
+
+def lidar_tree_list(src, rows, tx0, tz0, rings, roads, track, ok):
+    """点群の木 [[x, z, 高さ m, 種類, 幅 x100]] → 置く木 [[x, z, 大きさ, 乱数, 種類, 幅 x100]]。
+    細かい地形の範囲 (rows) の中で、建物の輪郭の上・道路の上・線路の脇 4.5 m・ok(x, z) が False の所は除く
+    (決まりで散らす木と違い、建物の 6 m 以内を丸ごとは外さない。庭の木・街路樹は実物にある)"""
+    span = {}
+    for row in rows:
+        span.setdefault(row[0], []).append((row[1], row[1] + len(row) - 2))
+    bc = {}
+    for ring in rings:
+        xs, zs = [q[0] for q in ring], [q[1] for q in ring]
+        bb = (min(xs) - 0.5, min(zs) - 0.5, max(xs) + 0.5, max(zs) + 0.5)
+        for i in range(int(bb[0] // 10), int(bb[2] // 10) + 1):
+            for j in range(int(bb[1] // 10), int(bb[3] // 10) + 1):
+                bc.setdefault((i, j), []).append((bb, ring))
+    rc = {}
+    for rd in roads:
+        half = max(0.8, rd[0] / 2 - 0.3)
+        pts = list(zip(rd[1::2], rd[2::2]))
+        for a, b in zip(pts, pts[1:]):
+            for i in range(int((min(a[0], b[0]) - half) // 10), int((max(a[0], b[0]) + half) // 10) + 1):
+                for j in range(int((min(a[1], b[1]) - half) // 10), int((max(a[1], b[1]) + half) // 10) + 1):
+                    rc.setdefault((i, j), []).append((a, b, half))
+    tc = {}
+    for x, z in track:
+        tc.setdefault((int(x // 10), int(z // 10)), []).append((x, z))
+    out = []
+    for x, z, h, kind, wr in src:
+        i, j = int((x - tx0) // T_STEP), int((z - tz0) // T_STEP)
+        if not any(a <= i < b for a, b in span.get(j, ())):
+            continue
+        key = (int(x // 10), int(z // 10))
+        if any(bb[0] <= x <= bb[2] and bb[1] <= z <= bb[3] and pip(x, z, ring) for bb, ring in bc.get(key, ())):
+            continue
+        hit = False
+        for a, b, half in rc.get(key, ()):
+            ex, ez = b[0] - a[0], b[1] - a[1]
+            t = max(0.0, min(1.0, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez or 1.0)))
+            if math.hypot(x - a[0] - ex * t, z - a[1] - ez * t) < half:
+                hit = True
+                break
+        if hit:
+            continue
+        if any(math.hypot(x - px, z - pz) < 4.5 for di in (-1, 0, 1) for dj in (-1, 0, 1) for px, pz in tc.get((key[0] + di, key[1] + dj), ())):
+            continue
+        if not ok(x, z):
+            continue
+        hsh = (int(x * 73856093) ^ int(z * 19349663)) & 0xFFFF
+        out.append((x, z, round(max(0.45, min(3.2, h / 6.8)), 2), hsh, kind, wr))
     return out
 
 

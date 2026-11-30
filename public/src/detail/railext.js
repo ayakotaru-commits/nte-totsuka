@@ -15,6 +15,7 @@ import { canvasTexture } from './util.js';
 import { buildBuildings, makeBuildingMats } from '../city.js';
 import { buildProps } from './props.js';
 import { releaseGeometryAfterUpload } from '../lowmem.js';
+import { TreeLayer } from '../trees.js';
 
 const RAIL_TOP = 0.55;   // レールの上面 (地面から)。tools/rail_ext.py と同じ
 const DECK_T = 1.2;     // 高架の橋桁の厚さ (砕石の下面から)。tools/rail_ext.py と同じ
@@ -109,8 +110,6 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
     wire: new THREE.LineBasicMaterial({ color: '#2a2d30' }),
     pole: new THREE.MeshStandardMaterial({ color: '#7b8084', roughness: 0.6, metalness: 0.5 }),
     road: patchHoles(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
-    trunk: new THREE.MeshStandardMaterial({ color: '#6b5540', roughness: 1 }),
-    crown: new THREE.MeshStandardMaterial({ color: '#56743d', roughness: 1, flatShading: true }),
     conc: new THREE.MeshStandardMaterial({ color: '#a8a59c', roughness: 0.9 }),
     bridge: new THREE.MeshStandardMaterial({ color: '#a8a59c', roughness: 0.9, side: THREE.DoubleSide }),
     dark: new THREE.MeshBasicMaterial({ color: '#0c0c0c', side: THREE.DoubleSide }),
@@ -145,8 +144,6 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
     sleeper: new THREE.BoxGeometry(2.2, 0.14, 0.22),
     post: new THREE.BoxGeometry(0.25, 7.2, 0.25).translate(0, 3.6, 0),
     arm: new THREE.BoxGeometry(2.8, 0.12, 0.12).translate(-1.3, 6.4, 0),
-    trunk: new THREE.CylinderGeometry(0.18, 0.25, 2.6, 6).translate(0, 1.3, 0),
-    crown: new THREE.IcosahedronGeometry(2.6, 0).translate(0, 4.2, 0),
     lamp: new THREE.BoxGeometry(0.12, 0.12, 1.2),
     pier: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
   };
@@ -184,6 +181,24 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
     return ins;
   };
   const inBox = (x, z) => ugBoxes.some((b) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && inRing(x, z, b.ring));
+
+  // ---------- 木の層: 全部の区間の木を 1 つの TreeLayer に入れる (区間を作る・捨てるたびに入れ替える) ----------
+  // D.trees の 1 本 = [x, y, z, 高さ / 6.8 m, 乱数 (整数。無ければ位置から), 種類 (省略 = 決まりで散らした木は乱数から), 幅の倍率 x100 (省略 = 100)]
+  const TREE_BASE_H = [4.9, 5.0, 5.2, 1.7];   // trees.js の BASE_H
+  function extTreeSpot(t) {
+    const [x, y, z, s, i, kind, wr] = t;
+    const r = i != null ? (i * 0.61803) % 1 : (Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453)) % 1;
+    const k = kind != null ? kind : (r < 0.1 ? 1 : r < 0.17 ? 2 : 0);   // 決まりで散らした木: 広葉樹が多く、針葉樹・細い木を少し混ぜる
+    return [x, z, y, s * 6.8 / TREE_BASE_H[k], r, null, k, wr ? wr / 100 : 1];
+  }
+  let extTrees = null, extTreesDirty = false;
+  function updateExtTrees() {
+    if (!extTreesDirty) return;
+    extTreesDirty = false;
+    const all = [];
+    for (const c of loaded.values()) if (c.trees) for (const t of c.trees) all.push(t);
+    if (!extTrees) { extTrees = new TreeLayer(all, 'ext_trees', { maxDist: low ? 800 : 1500 }); group.add(extTrees.group); } else extTrees.setSpots(all);
+  }
 
   // ---------- 区間を作る ----------
   function buildChunk(a, b, D) {
@@ -561,23 +576,10 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
       if (world && !propCols.has(bk)) { propCols.add(bk); world.addColliders({ poly: polys, line: lines }, true); }
     }
 
-    // 木 (幹と、丸い葉のかたまり。位置は決まりで散らしたもの。色は通し番号で決める)
+    // 木: 区間ごとに葉の板の木 (trees.js。街と同じ形) の材料を作り、層への入れ替えは update() がまとめてやる (updateExtTrees)
     // 地下駅の出入口 (site.clear の範囲) の木は除く (作り込みの木 detail_trees は rail_ext.py では除いていない)
     const TREES = clearFree.length ? D.trees.filter(([x, , z]) => !clearFree.some((f) => f(x, z))) : D.trees;
-    if (TREES.length) {
-      const trunk = new THREE.InstancedMesh(GEO.trunk, MAT.trunk, TREES.length);
-      const crown = new THREE.InstancedMesh(GEO.crown, MAT.crown, TREES.length);
-      const M = new THREE.Matrix4(), Pp = new THREE.Vector3(), Qq = new THREE.Quaternion(), Ss = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-      TREES.forEach(([x, y, z, s, i], n) => {
-        M.compose(Pp.set(x, y, z), Qq.setFromAxisAngle(Y, x * 0.37 + z), Ss.set(s, s * (0.9 + (i % 7) * 0.05), s));
-        trunk.setMatrixAt(n, M); crown.setMatrixAt(n, M);
-        crown.setColorAt(n, col.set('#56743d').offsetHSL(((i * 37) % 11 - 5) * 0.006, 0, ((i * 13) % 9 - 4) * 0.02));
-      });
-      trunk.castShadow = crown.castShadow = true; crown.receiveShadow = true;
-      trunk.name = 'ext_tree_trunks'; crown.name = 'ext_tree_crowns';
-      trunk.computeBoundingSphere(); crown.computeBoundingSphere();
-      g.add(trunk, crown);
-    }
+    c.trees = TREES.map(extTreeSpot);
 
     // トンネルの坑口: コンクリートの面と、暗い穴 (線路は地形の下に入る)
     for (const [x, y, z, yaw, w] of D.portals) {
@@ -627,7 +629,7 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
   let focus = null, wanting = 0;
   function update(x, z) {
     focus = [x, z];
-    for (const [key, c] of loaded) if (dist(c, x, z) > UNLOAD_R) { disposeChunk(c); loaded.delete(key); stats.dropped++; }
+    for (const [key, c] of loaded) if (dist(c, x, z) > UNLOAD_R) { disposeChunk(c); loaded.delete(key); stats.dropped++; if (c.trees && c.trees.length) extTreesDirty = true; }
     const want = list.filter((q) => !loaded.has(q.key) && !fetching.has(q.key) && dist(q, x, z) < LOAD_R).sort((p, q) => dist(p, x, z) - dist(q, x, z));
     wanting = want.length;
     for (const q of want) {
@@ -642,12 +644,14 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
         building = null;
         loaded.set(q.key, c);
         group.add(c.group);
+        if (c.trees && c.trees.length) extTreesDirty = true;
         releaseGeometryAfterUpload(c.group, 0);   // スマホ: GPU に送った後、頂点データの JS 側の控えを手放す
         stats.built++; stats.bytes += q.bytes;
         const near9 = new Set(); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) near9.add(keyOf(q.a + i, q.b + j));
         for (const k of [...mapTiles.keys()]) if (near9.has(k.split('|')[0])) mapTiles.delete(k);   // この区間とまわりの地図の絵を描き直す
       }
     }
+    updateExtTrees();
   }
   // ---------- 延ばした先の駅: ホーム・屋根・柱・ベンチ・駅名標 (station.js)。ホームの床の当たり判定と、縁の見えない柵。最初から全部作る ----------
   // 「のりかえ」の案内板: 柱 2 本と、両面に文字の板 (高さ 2.1〜2.7 m。ホームの向きに直角 = 歩いてくる人に正面)

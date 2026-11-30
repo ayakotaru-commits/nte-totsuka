@@ -153,17 +153,29 @@ function buildKinds() {
 const LAYERS = [];
 export function updateTreeLayers(camera) { for (const l of LAYERS) l.update(camera); }
 
+let _kinds = null;   // 種類ごとの形と材質は、全部の層で共有する (葉の模様・形を作るのは 1 回だけ)
+
 export class TreeLayer {
   // name: 'trees' (街の本体。イベントが木を消すとき名前で探す) のほか、パーク・駅前・庭は別の名前にする
   // opts.gain: 近い木の色への倍率 (パークの明るい配色は、葉の影で暗く沈むので上げる)
+  // opts.maxDist: これより遠い木は描かない (m。線路の延長部分は木が多いので、霧でかすむ遠くは省く。省略 = 全部)
+  // 木の入れ替えは setSpots() (線路の延長部分: 区間を読み込む・捨てるたびに、全部の木を渡し直す)
   constructor(spots, name = 'trees', opts = {}) {
     this.gain = opts.gain || 1;
+    this.maxD2 = opts.maxDist ? opts.maxDist * opts.maxDist : Infinity;
     LAYERS.push(this);
     this.group = new THREE.Group(); this.group.name = name;
-    this.n = spots.length;
     this.hidden = new Set();
+    this.meshes = [];   // 種類ごと { trunk, near, far }
+    this.group.userData.layer = this;
+    this.setSpots(spots);
+  }
+
+  setSpots(spots) {
+    if (!_kinds) _kinds = buildKinds();
+    this.n = spots.length;
+    this.hidden.clear();
     this.last = null; this.dirty = true;
-    const kinds = buildKinds();
     const kindOf = (t) => Math.min(KINDS - 1, Math.max(0, (t[6] | 0)));
     this.ids = Array.from({ length: KINDS }, () => []);
     spots.forEach((t, i) => this.ids[kindOf(t)].push(i));
@@ -185,8 +197,9 @@ export class TreeLayer {
       this.rgb.set([c.r, c.g, c.b], i * 3);
       this.xz[i * 2] = x; this.xz[i * 2 + 1] = z;
     });
-    this.meshes = [];   // 種類ごと { trunk, near, far, ids }
-    kinds.forEach((k, ki) => {
+    for (const M of this.meshes) for (const im of [M.trunk, M.near, M.far]) { this.group.remove(im); im.dispose(); }   // 形と材質は共有なので、入れ物だけ捨てる
+    this.meshes = [];
+    _kinds.forEach((k, ki) => {
       const cap = this.ids[ki].length;
       const mk = (geo, material, name, shadow) => {
         const im = new THREE.InstancedMesh(geo, material, Math.max(1, cap));
@@ -203,7 +216,6 @@ export class TreeLayer {
         far: mk(k.far, k.farMat, 'trees_far' + ki, true),
       });
     });
-    this.group.userData.layer = this;
   }
 
   // 木を見せない・見せる (イベントの舞台の中など)。ids = 木の番号の配列
@@ -222,6 +234,7 @@ export class TreeLayer {
       for (const i of this.ids[ki]) {
         if (this.hidden.has(i)) continue;
         const dx = this.xz[i * 2] - cx, dz = this.xz[i * 2 + 1] - cz;
+        if (dx * dx + dz * dz > this.maxD2) continue;
         const near = dx * dx + dz * dz < N2;
         const A = near ? M.near : M.far;
         const k = near ? nn++ : nf++;
@@ -235,7 +248,7 @@ export class TreeLayer {
       for (const i of this.ids[ki]) {
         if (this.hidden.has(i)) continue;
         const dx = this.xz[i * 2] - cx, dz = this.xz[i * 2 + 1] - cz;
-        if (dx * dx + dz * dz < N2) continue;
+        if (dx * dx + dz * dz < N2 || dx * dx + dz * dz > this.maxD2) continue;
         M.trunk.instanceMatrix.array.set(this.matT.subarray(i * 16, i * 16 + 16), tk * 16);
         M.trunk.instanceColor.array.set([1, 1, 1], tk * 3); tk++;
       }
