@@ -15,6 +15,7 @@ import json
 import math
 import pathlib
 import re
+import zlib
 from decimal import Decimal, ROUND_HALF_UP
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -27,6 +28,13 @@ SMALL = ROOT / "data" / "small.json"  # 点群から読んだ塀・生け垣・�
 
 RADIUS = 3000  # スタート地点からの半径 (m)。3000 = マップ全体 (旧 detail/config.js の radius)
 STEP = 0.4     # world.js の STEP (乗り越えられる段差)
+
+
+def pole_marks(x, z):
+    """電柱の変圧器・街灯の有無。電柱の位置 (0.01 m に丸めた x, z) だけで決める。以前は通し番号 i で決めていたので、
+    作り込みの範囲だけ作り直す (rail_ext.py --region) と全体と違った (#150)"""
+    h = zlib.crc32(f"{round(x * 100)},{round(z * 100)}".encode())
+    return {"transformer": h % 3 == 1, "lamp": (h >> 8) % 2 == 0}
 
 POLE_ROADS = {"residential", "unclassified", "tertiary", "living_street", "secondary", "service"}
 DRIVABLE = {"trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link",
@@ -349,7 +357,7 @@ def build_street_props(city, world, H, cx, cz, R, col, mirror_ok=None):
         y = H(p["x"], p["z"])
         p["y"] = y
         out_poles.append({"x": r2(p["x"]), "z": r2(p["z"]), "y": r2(y), "yaw": r3(math.atan2(p["tx"], p["tz"])),
-                          "transformer": p["i"] % 3 == 1, "lamp": p["i"] % 2 == 0})
+                          **pole_marks(r2(p["x"]), r2(p["z"]))})
         col.add_circle(p["x"], p["z"], 0.2, y, 10.5)
 
     # 電線: 隣り合う電柱の間。腕金の 3 本 (高さ 9.68) + 通信線 2 本。たるみ sag (m) は中央での下がり
