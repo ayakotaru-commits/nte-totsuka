@@ -1327,6 +1327,7 @@ def main(routes_only=None, region=None):
     # 路面 = 岸と岸の間を結んだ高さ [幅, [x, z, y], ...] (2 m おき)。railext.js が桁・高欄を作り、歩ける当たり判定も入れる
     detail_bridges = []
     zones_b = zones_all
+    sea_dirs = {ROOT / "data" / "raw" / "ext" / lm["look"] for lm in cfg.get("landmarks", []) if lm.get("sea_bridge")}
 
     def bridge_of(pts, w, g0, g1, i0, i1):
         """pts の i0〜i1 番目の点 (2 m おきに引き直した列) を、高さ g0 → g1 の路面にする"""
@@ -1357,6 +1358,15 @@ def main(routes_only=None, region=None):
         if pr.get("vt_lvorder", 0) == 1:
             detail_bridges.append(bridge_of(dense, w, gs[0], gs[-1], 0, len(dense) - 1))
             continue
+        # 海の上を渡る長い橋 (江の島弁天橋。設定 landmarks の sea_bridge: true の作り込みの範囲だけ): 水面 (標高タイルに値が無い所 = -REF) の点が 6 つ以上あり、
+        # 端が水の上か 40 点 (80 m) 以上が水面の線は、線全体を路面にする (上の「岸と岸」の探し方は 80 m までなので届かない)。路面の高さは、水の上の端は水面 + 3.9 m、岸の端はその地面の高さ
+        if any(zn[5] in sea_dirs and detail_in(zn, x, z) for x, z in dense for zn in zones_b):
+            nw = sum(1 for g_ in gs if g_ <= -REF + 0.05)
+            wet = lambda g_: g_ <= -REF + 2.5
+            if nw >= 40 or (nw >= 6 and (wet(gs[0]) or wet(gs[-1]))):
+                hd = lambda g_: -REF + 3.9 if wet(g_) else g_
+                detail_bridges.append(bridge_of(dense, w, hd(gs[0]), hd(gs[-1]), 0, len(dense) - 1))
+                continue
         # 岸 = 前後の点を結んだ線より 2.5 m 以上低い点が続く区間の、両側の点
         i = 1
         while i < len(dense) - 1:
