@@ -1329,6 +1329,7 @@ def main(routes_only=None, region=None):
     detail_bridges = []
     zones_b = zones_all
     sea_dirs = {ROOT / "data" / "raw" / "ext" / lm["look"] for lm in cfg.get("landmarks", []) if lm.get("sea_bridge")}
+    sea_idx = []   # detail_bridges のうち、海の上の橋の番号
 
     def bridge_of(pts, w, g0, g1, i0, i1):
         """pts の i0〜i1 番目の点 (2 m おきに引き直した列) を、高さ g0 → g1 の路面にする"""
@@ -1375,6 +1376,7 @@ def main(routes_only=None, region=None):
                         if not wet(h_):
                             return h_
                     return -REF + 3.9
+                sea_idx.append(len(detail_bridges))
                 detail_bridges.append(bridge_of(dense, w, hd(gs[0], dense[0], dense[min(5, len(dense) - 1)]), hd(gs[-1], dense[-1], dense[max(0, len(dense) - 6)]), 0, len(dense) - 1))
                 continue
         # 岸 = 前後の点を結んだ線より 2.5 m 以上低い点が続く区間の、両側の点
@@ -1391,6 +1393,58 @@ def main(routes_only=None, region=None):
                 i = j + 1
             else:
                 i += 1
+    # 海の上の橋の後処理 (弁天橋で、車道・歩道の橋が別々の高さで重なって段差になった):
+    #  1. 幅の広い橋から順に、重なる (横の距離 < 半幅の和 + 2 m) 点の高さを先の橋に合わせ、その前後 8 点 (16 m) は差を薄めながらつなぐ → 同じ面
+    #  2. 橋の下の道路 (out_roads。橋の路面で置き換わる) は、橋の中心線から 2.5 m 以内の線分を除く。木・歩道・小物はこの先の out_roads から作るので、橋の上・下には出ない
+    sea_pts = np.zeros((0, 3))   # x, z, 半幅
+    placed = np.zeros((0, 4))    # x, z, y, 半幅
+    for bi in sorted(sea_idx, key=lambda q: -detail_bridges[q][0]):
+        b = detail_bridges[bi]
+        hw_ = b[0] / 2
+        P = b[1:]
+        n_ = len(P)
+        delta = [None] * n_
+        if len(placed):
+            for k, (x, z, y) in enumerate(P):
+                d2 = np.hypot(placed[:, 0] - x, placed[:, 1] - z)
+                m_ = d2 < placed[:, 3] + hw_ + 2.0
+                if m_.any():
+                    q = np.argmin(np.where(m_, d2, 1e9))
+                    delta[k] = placed[q, 2] - y
+        sn = [k for k in range(n_) if delta[k] is not None]
+        if sn:
+            for k in range(n_):
+                if delta[k] is None:
+                    d_ = min(abs(k - j) for j in sn)
+                    nearest = min(sn, key=lambda j: abs(k - j))
+                    P[k][2] = round(P[k][2] + delta[nearest] * max(0.0, 1.0 - d_ / 8.0), 2)
+                else:
+                    P[k][2] = round(P[k][2] + delta[k], 2)
+        placed = np.vstack([placed, np.array([[x, z, y, hw_] for x, z, y in P])])
+        sea_pts = np.vstack([sea_pts, np.array([[x, z, hw_] for x, z, y in P])])
+    if sea_idx:
+        def on_sea_bridge(x, z, pad=2.5):
+            return bool((np.hypot(sea_pts[:, 0] - x, sea_pts[:, 1] - z) < np.maximum(pad, sea_pts[:, 2] + pad - 2.5)).any())
+        n_cut = 0
+        kept = []
+        for rd_ in out_roads:
+            pts_ = list(zip(rd_[1::2], rd_[2::2]))
+            cur_ = [pts_[0]]
+            for a_, b_ in zip(pts_, pts_[1:]):
+                fa, fb, fm = on_sea_bridge(*a_), on_sea_bridge(*b_), on_sea_bridge((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2)
+                if fm or (fa and fb):
+                    n_cut += 1
+                    if len(cur_) >= 2:
+                        kept.append([rd_[0]] + [v for q in cur_ for v in q])
+                    cur_ = [b_]
+                else:
+                    cur_.append(b_)
+            if len(cur_) >= 2:
+                kept.append([rd_[0]] + [v for q in cur_ for v in q])
+        out_roads = kept
+        print(f"海の橋: {len(sea_idx)} 本を同じ面にそろえ、橋の下の道路 {n_cut} 線分を除いた")
+    else:
+        on_sea_bridge = lambda x, z, pad=2.5: False
     print(f"作り込みの橋: {len(detail_bridges)} (長さ {sum(len(b) - 2 for b in detail_bridges) * 2} m ほど)")
 
     # 駅の site の promenade (入園口へ歩く道。駅の向きの座標 [幅, [s, t], ...] → 地図の座標): 道路と同じ形の帯 (歩道の色で描く)
@@ -1493,7 +1547,10 @@ def main(routes_only=None, region=None):
         lt = lidar_tree_list(ext_d["trees"], rows, x0, z0, [b[0] for b in buildings] + [d["outer"] for d in detail_buildings], out_roads, trackP, tree_ok)
         trees += [[x, round(dem(x, z) or 0, 1), z, s_, i_, k_, w_] for x, z, s_, i_, k_, w_ in lt]
         n_lidar = len(lt)
-    print(f"木: {len(trees)} (作り込み {len(detail_trees)}、点群の実測 {n_lidar})")
+    # 海の上の木 (標高タイルに値が無い所。以前は高さ 0 m = 海面の 14 m 上に置かれ、浮いた) と、海の橋の路面の上の木 (橋の街灯・欄干・船を点群が木と読む) は置かない
+    n_t = len(trees)
+    trees = [t for t in trees if dem(t[0], t[2]) is not None and not on_sea_bridge(t[0], t[2], 4.0)]
+    print(f"木: {len(trees)} (作り込み {len(detail_trees)}、点群の実測 {n_lidar}、海の上・海の橋の上で除いた {n_t - len(trees)})")
 
     # ---------- トンネルの坑口: 地形がレールの下面より TUNNEL_D m 以上高くなる所 ----------
     portals = []
