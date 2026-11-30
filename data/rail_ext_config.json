@@ -52,7 +52,15 @@
            {"label": "下北沢駅（西口）", "lat": 35.661595, "lon": 139.665630, "look": [35.661693, 139.666310], "_doc": "井の頭線のホームの西の端 (吉祥寺寄り) の道路。ホームの方を向く。位置は平面図 (ホーム・道路・建物) からの推定"},
            {"label": "下北沢駅（中央口）", "lat": 35.661770, "lon": 139.666887, "look": [35.661693, 139.666310], "_doc": "井の頭線のホームの東の端 (渋谷寄り)。小田急の地上線の跡地 (下北線路街) の西側の道路。位置は平面図からの推定"},
            {"label": "下北沢 SHELTER（北沢2-6-10 仙田ビル B1）", "lat": 35.661447, "lon": 139.669603, "look": [35.661472, 139.669540], "_doc": "SHELTER (地下 1 階のライブハウス) のあるビルの前の道路。住所の位置 (国土地理院の住所検索 35.661472, 139.66954。PLATEAU の建物 1 棟の中) からいちばん近い道路の点。入口の向きは未確認。中は作らない"}]}
-      ]}
+      ]},
+    {"id": "odakyu_enoshima", "name": "小田急江ノ島線", "rtcode": "JR以外", "band": ["#1e5aa8", "#c6d8f0"], "cars": 6, "period": 300, "phase": 150, "dirs": {"out": "下り 片瀬江ノ島方面", "in": "上り 藤沢方面"}, "depth": 0, "viaduct": 6, "beyond": 400,
+     "_doc": "小田急藤沢 → 本鵠沼 → 鵠沼海岸 → 片瀬江ノ島 (江の島シーキャンドルの最寄り駅。計画 docs/history/plans/enoshima-sea-candle.md)。藤沢は小田急の頭端式 (terminal)、片瀬江ノ島は頭端式 2 面 3 線 (terminal_end)。位置は --find の「駅部分 (JR以外)」。区間は 6 両",
+     "stations": [
+        {"name": "藤沢", "kana": "ふじさわ", "roman": "Fujisawa", "lat": 35.338582, "lon": 139.486475, "city": "藤沢市", "ward": "", "length": 120, "terminal": true, "_doc": "小田急藤沢 (JR 藤沢の南隣)"},
+        {"name": "本鵠沼", "kana": "ほんくげぬま", "roman": "Hon-Kugenuma", "lat": 35.331034, "lon": 139.475305, "city": "藤沢市", "ward": "", "length": 120},
+        {"name": "鵠沼海岸", "kana": "くげぬまかいがん", "roman": "Kugenuma-Kaigan", "lat": 35.320682, "lon": 139.471288, "city": "藤沢市", "ward": "", "length": 120},
+        {"name": "片瀬江ノ島", "kana": "かたせえのしま", "roman": "Katase-Enoshima", "lat": 35.309508, "lon": 139.482690, "city": "藤沢市", "ward": "", "length": 120, "terminal_end": true}
+     ]}
   ],
   "_doc": "線路の延長の設定 (tools/rail_ext.py が読む)。edge = 地図のどちらの端から延ばすか (north / south)。stations = 途中・先の駅 (緯度経度はホームの中央の目安。lines = 止まる線、ward = 駅のある区 (画面の左上の表示)、platform = ホームの形 (island = lines[0] の上下線の間の島式 1 面。昔の書き方)、platforms = ホームを複数書くとき [{line, type: island (その線の上下線の間) | outer (その線の上下線それぞれの外側の隣の線路との間。1 つで 2 面), length?, lat?/lon? (ホームの中央。無ければ駅の位置)}]。platforms があれば platform は使わない)。beyond = 最後の駅の先に延ばす長さ (m)。line_end = {線名: 駅名} (その線だけ、その駅の先 beyond m で切る)。platforms の type には inner (outer の反対 = 反対の向きの線の側の隣の線路との間) もあり、only (west / east / north / south) でその側の 1 本だけにできる。city = 市・都 (無ければ横浜市)。via = 通る点 [{line, side (その線の上下線のうちどちらの側の道筋か: west / east / north / south), lat, lon}] (分かれ道の多い大きい駅で、正しい番線を通すため。点の 1.5 km 手前から、線路のつながりの最短の道でその点の 3 m 以内を通る線へ)。駅を足すときは README の「線路の延長」と .claude/skills/rail-extension を見る",
   "gsi_buildings": [

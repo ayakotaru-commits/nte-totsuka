@@ -923,8 +923,9 @@ def build_own_line(L, tracks, grid, lines):
     n_cars = L.get("cars", 10)
     for er in routes:
         er["cars"] = n_cars
-        er["first_rest"] = er["dir"] == "out" and bool(sts[0].get("terminal"))
-        er["last_term"] = er["dir"] == "in" and bool(sts[0].get("terminal"))
+        t0, t1 = bool(sts[0].get("terminal")), bool(sts[-1].get("terminal_end"))   # terminal = 最初の駅が終点、terminal_end = 最後の駅が終点 (頭端式。片瀬江ノ島)
+        er["first_rest"] = (er["dir"] == "out" and t0) or (er["dir"] == "in" and t1)
+        er["last_term"] = (er["dir"] == "in" and t0) or (er["dir"] == "out" and t1)
     return routes, stations
 
 
