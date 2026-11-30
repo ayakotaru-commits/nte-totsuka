@@ -1376,7 +1376,6 @@ def main(routes_only=None, region=None):
                         if not wet(h_):
                             return h_
                     return -REF + 3.9
-                sea_idx.append(len(detail_bridges))
                 detail_bridges.append(bridge_of(dense, w, hd(gs[0], dense[0], dense[min(5, len(dense) - 1)]), hd(gs[-1], dense[-1], dense[max(0, len(dense) - 6)]), 0, len(dense) - 1))
                 continue
         # 岸 = 前後の点を結んだ線より 2.5 m 以上低い点が続く区間の、両側の点
@@ -1396,6 +1395,7 @@ def main(routes_only=None, region=None):
     # 海の上の橋の後処理 (弁天橋で、車道・歩道の橋が別々の高さで重なって段差になった):
     #  1. 幅の広い橋から順に、重なる (横の距離 < 半幅の和 + 2 m) 点の高さを先の橋に合わせ、その前後 8 点 (16 m) は差を薄めながらつなぐ → 同じ面
     #  2. 橋の下の道路 (out_roads。橋の路面で置き換わる) は、橋の中心線から 2.5 m 以内の線分を除く。木・歩道・小物はこの先の out_roads から作るので、橋の上・下には出ない
+    sea_idx = [i for i, b in enumerate(detail_bridges) if any(zn[5] in sea_dirs and detail_in(zn, x, z) for x, z, _ in b[1:] for zn in zones_b)]   # 岸と岸の探し方で見つけた橋も、海の橋の範囲の中なら同じ扱い
     sea_pts = np.zeros((0, 3))   # x, z, 半幅
     placed = np.zeros((0, 4))    # x, z, y, 半幅
     for bi in sorted(sea_idx, key=lambda q: -detail_bridges[q][0]):
@@ -1422,6 +1422,25 @@ def main(routes_only=None, region=None):
                     P[k][2] = round(P[k][2] + delta[k], 2)
         placed = np.vstack([placed, np.array([[x, z, y, hw_] for x, z, y in P])])
         sea_pts = np.vstack([sea_pts, np.array([[x, z, hw_] for x, z, y in P])])
+    # 岸: 橋どうしを同じ面にそろえた後で、路面を「いちばん近い陸の地形の高さ + 0.1 m + 0.15 × そこまでの距離」より高くしない (陸 = 地形が海面 +1 m より上。川底を掘り下げた値を含む。道路はこの地形に貼られる)。
+    # 位置だけで決まるので、重なる橋も同じ高さになる。海の真ん中 (陸から遠い所) は変わらない
+    def terr(x, z):
+        c_ = carve.get((int((x - x0) // T_STEP), int((z - z0) // T_STEP)))
+        v_ = dem0(x, z)
+        return min(v_, c_) if c_ is not None else v_
+    if sea_idx:
+        allq = np.array([q[:2] for bi in sea_idx for q in detail_bridges[bi][1:]])
+        lx0, lz0, lx1, lz1 = allq[:, 0].min() - 24, allq[:, 1].min() - 24, allq[:, 0].max() + 24, allq[:, 1].max() + 24
+        land = [(gx, gz, terr(gx, gz)) for gx in np.arange(lx0, lx1, 3.0) for gz in np.arange(lz0, lz1, 3.0) if terr(gx, gz) > -REF + 1.0]
+        if land:
+            lp = np.array(land)
+            for bi in sea_idx:
+                for q in detail_bridges[bi][1:]:
+                    dd = np.hypot(lp[:, 0] - q[0], lp[:, 1] - q[1])
+                    d0 = float(dd.min())
+                    hh = float(lp[dd <= d0 + 4.0, 2].max())   # 護岸などで岸の升の高さが 1〜2 m 飛ぶ所は、近くの高い方にそろえる (路面が岸で段にならない)
+                    q[2] = round(min(q[2], hh + 0.1 + 0.15 * d0), 2)
+
     if sea_idx:
         def on_sea_bridge(x, z, pad=2.5):
             return bool((np.hypot(sea_pts[:, 0] - x, sea_pts[:, 1] - z) < np.maximum(pad, sea_pts[:, 2] + pad - 2.5)).any())
@@ -1432,7 +1451,7 @@ def main(routes_only=None, region=None):
             cur_ = [pts_[0]]
             for a_, b_ in zip(pts_, pts_[1:]):
                 fa, fb, fm = on_sea_bridge(*a_), on_sea_bridge(*b_), on_sea_bridge((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2)
-                if fm or (fa and fb):
+                if fm or (fa and fb) or ((fa or fb) and dem((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2) is None):   # 橋の先端の、海の上に残る線分も除く
                     n_cut += 1
                     if len(cur_) >= 2:
                         kept.append([rd_[0]] + [v for q in cur_ for v in q])
