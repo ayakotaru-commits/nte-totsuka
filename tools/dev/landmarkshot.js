@@ -51,8 +51,10 @@ const VIEWS_ODAWARA = [
   { name: 'o2_top', eye: [14, 24, 36], lookAt: [0, 22, 0] },
   { name: 'o3_side', eye: [-50, 12, 14], lookAt: [0, 16, 0] },
   { name: 'o4_aerial', eye: [30, 70, 80], lookAt: [0, 8, 30] },
-  { name: 'o5_toki', eye: [39, 4, 125], lookAt: [39, 4, 100] },
-  { name: 'o6_bridge', eye: [45, 3, 200], lookAt: [45, 1, 160] },
+  // 門・橋は地面に沿って置く (道は天守の足元より 4〜8 m 高く、eye で置くと地面の下になる)。常盤木門 t 100・銅門 t 148・住吉橋 t 180・馬出門 t 234 (s 39〜47)
+  { name: 'o5_toki', at: [39, 122], look: [0, -1], pitch: 0.12, dist: 12 },
+  { name: 'o6_bridge', at: [46, 198], look: [0, -1], pitch: 0.15, dist: 14 },
+  { name: 'o8_umadashi', at: [39, 252], look: [0, -1], pitch: 0.12, dist: 12 },
   { name: 'o7_warp', at: [0, 17], look: [0, -1], pitch: 0.2, dist: 16 },
 ];
 
