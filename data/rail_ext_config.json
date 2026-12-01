@@ -144,13 +144,13 @@
         {
           "name": "二宮", "kana": "にのみや", "roman": "Ninomiya",
           "lat": 35.2987, "lon": 139.2572,
-          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "二宮町", "ward": "",
+          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "二宮町", "narrow": 9.5, "ward": "",
           "_doc": "島式 1 面 2 線。位置は --find の「駅部分 (JR)」の 3 区間の中ほど。仮置き"
         },
         {
           "name": "国府津", "kana": "こうづ", "roman": "Kozu",
           "lat": 35.281325, "lon": 139.214542,
-          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "小田原市", "ward": "",
+          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "小田原市", "narrow": 9.2, "ward": "",
           "_doc": "単式 1 面 1 線 + 島式 2 面 4 線 (御殿場線と分かれる)。位置は --find の「駅部分 (JR)」(277 m)。仮置き。ホームは断面で決める"
         },
         {
@@ -162,18 +162,11 @@
         {
           "name": "小田原", "kana": "おだわら", "roman": "Odawara",
           "lat": 35.2562, "lon": 139.1553,
-          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "小田原市", "ward": "",
+          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "小田原市", "spread": 11.6, "ward": "",
           "_doc": "JR は島式 2 面 4 線 (東海道線・新幹線・小田急・箱根登山・大雄山線と同じ駅)。位置は --find の「駅部分 (JR)」2 区間の中ほど。仮置き。ランドマーク (小田原城) の最寄り駅。ここで止まり"
         }
       ],
-      "line_end": { "yokosuka": "大船" },
-      "via": [
-        { "line": "tokaido", "side": "north", "lat": 35.298656, "lon": 139.257242, "_doc": "二宮: 自動でたどると上りが 32 m 離れた別の軌道に入る。島式の相手側 (断面で 9.5 m)" },
-        { "line": "tokaido", "side": "south", "lat": 35.281295, "lon": 139.214536, "_doc": "国府津: 島式 (軌道の間 9.2 m = 断面 4.0 | 13.2 m) の南側の軌道。自動だと 30 m 離れた軌道に入る" },
-        { "line": "tokaido", "side": "north", "lat": 35.281376, "lon": 139.214517, "_doc": "国府津: 島式の北側の軌道 (13.2 m)" },
-        { "line": "tokaido", "side": "east", "lat": 35.255917, "lon": 139.155825, "_doc": "小田原: 島式 (断面 0 | 11.6 m) の東側の軌道。自動だと間 4 m の貨物線側に入る" },
-        { "line": "tokaido", "side": "west", "lat": 35.255971, "lon": 139.155715, "_doc": "小田原: 島式の西側の軌道 (11.6 m)" }
-      ]
+      "line_end": { "yokosuka": "大船" }
     }
   ]
 }

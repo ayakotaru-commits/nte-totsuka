@@ -265,10 +265,9 @@ def path_len(path, i0=0):
     return sum(math.hypot(path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]) for i in range(i0, len(path) - 1))
 
 
-def next_tracks(tracks, grid, path, used, gap=False):
+def next_tracks(tracks, grid, path, used):
     """今の終わりから乗り移れる線の候補 [(点数, j, k, u, 向き)] (線ごとにいちばん点数の高い線分)。
-    1 m 以内に無ければ、タイルの境目のすき間を越えた先の 1 本 (gap=True は、あっても足す。route_to 用: 通る点の線が
-    すき間の先にあるとき、手前の別の線に乗り移れる所があるとすき間を越えられなかった = 二宮・国府津の via)"""
+    1 m 以内に無ければ、タイルの境目のすき間を越えた先の 1 本"""
     tail = path[-1]
     dx, dz = tail[0] - path[-2][0], tail[1] - path[-2][1]
     L = math.hypot(dx, dz) or 1
@@ -292,7 +291,7 @@ def next_tracks(tracks, grid, path, used, gap=False):
         score = abs(cos) - d * 0.1
         if j not in cands or score > cands[j][0]:
             cands[j] = (score, j, k, u, cos > 0)
-    if cands and not gap:
+    if cands:
         return sorted(cands.values(), key=lambda c: -c[0])
     # タイルの境目のすき間: 60 m 先までの、今の向きの延長線から 1.5 m (+ 先へ行くほど少し広く) 以内の線
     best = None
@@ -312,8 +311,6 @@ def next_tracks(tracks, grid, path, used, gap=False):
                         c = (ex * ux + ez * uz) / el
                         if abs(c) > math.cos(math.radians(20)) and (best is None or lat + along * 0.01 < best[0]):
                             best = (lat + along * 0.01, j, k, 0.0, c > 0)
-    if cands:
-        return sorted(cands.values(), key=lambda c: -c[0]) + ([best] if best and best[1] not in cands else [])
     return [best] if best else []
 
 
@@ -350,7 +347,7 @@ def route_to(tracks, grid, path, used, target, max_d=4000.0, hop=30.0):
     import heapq
     tx, tz = target
     heap, n = [], 0
-    for c in next_tracks(tracks, grid, path, used, True):
+    for c in next_tracks(tracks, grid, path, used):
         heap.append((0.0, n, c, None)); n += 1
     heapq.heapify(heap)
     seen = set()
@@ -372,7 +369,7 @@ def route_to(tracks, grid, path, used, target, max_d=4000.0, hop=30.0):
         seg = P[k:] if f else P[:k + 2][::-1]
         tail2 = [P[-2], P[-1]] if f else [P[1], P[0]]
         u2 = used | {j}
-        for c2 in next_tracks(tracks, grid, tail2, u2, True):
+        for c2 in next_tracks(tracks, grid, tail2, u2):
             heapq.heappush(heap, (cost + path_len(seg) + hop, n, c2, chain)); n += 1
     return False
 
@@ -808,6 +805,25 @@ def own_profile(P, lines, depths, rtcode="JR", viaduct=0.0, not_ug=()):
     return sm, tun
 
 
+def narrow_apart(A, B, k_a, want, half):
+    """駅のまわりで、2 本の道筋 A・B の間が want m より広い所を want m まで寄せる (B だけ動かす)。国土地理院の軌道を自動でたどると、
+    駅の渡り線で上下線のうち 1 本が 30 m 離れた別の軌道に入ることがある (二宮・国府津)。A の点 k_a を中心に、half m は全部、その先 150 m で 0 まで減らす"""
+    out = []
+    for k, (x, z) in enumerate(B):
+        _, ka = nearest_on(A, x, z)
+        s = abs(ka - k_a) * STEP
+        w = 1.0 if s <= half else (0.5 + 0.5 * math.cos(math.pi * min(1.0, (s - half) / 150.0)))
+        ax, az = A[ka]
+        g = math.hypot(x - ax, z - az)
+        if w <= 0.001 or g <= want or k == 0 or k == len(B) - 1:
+            out.append((x, z))
+            continue
+        f = (g - (g - want) * w) / g
+        out.append((ax + (x - ax) * f, az + (z - az) * f))
+    B[:] = out
+    return len(out)
+
+
 def spread_apart(A, B, k_a, want, half):
     """駅のまわりで、2 本の道筋 A・B (点の列) の間を want m に広げる (地下の駅: 国土地理院の軌道は 2 本が約 5 m 間隔で描かれているが、
     島式ホームの駅では 10 m 以上離れる)。A の点 k_a を中心に、half m は全部、その先 150 m で 0 まで減らす。B は A に近い点を同じだけ逆へ"""
@@ -1045,6 +1061,18 @@ def main(routes_only=None, region=None):
             y0 = er["E"][1]
             er["y"] = [y0 + (h - y0) * min(1, (n + 1) * STEP / (BLEND + 50)) for n, h in enumerate(hs)]
         for st in ext["stations"]:
+            if st.get("spread") or st.get("narrow"):   # 上下線の間を設定の値にそろえる (狭いなら広げ、広いなら寄せる)。島式ホームの幅に合わせる
+                cx_, cz_ = to_local(st["lat"], st["lon"])
+                yk_ = [er for er in mine if er["line"] == st["lines"][0] and nearest_on(er["P"], cx_, cz_)[0] < 80]
+                if len(yk_) == 2:
+                    A_, B_ = yk_[0]["P"], yk_[1]["P"]
+                    _, ka_ = nearest_on(A_, cx_, cz_)
+                    half_ = st.get("length", PLAT_LEN) / 2 + 20
+                    if st.get("narrow"):
+                        narrow_apart(A_, B_, ka_, st["narrow"], half_)
+                    else:
+                        gap_ = spread_apart(A_, B_, ka_, st["spread"], half_)
+                    print(f"  {st['name']}: 上下線の間を {st.get('narrow') or st.get('spread')} m にそろえた")
             s_ = build_station(st, mine, tracks, grid)
             if s_:
                 stations.append(s_)
