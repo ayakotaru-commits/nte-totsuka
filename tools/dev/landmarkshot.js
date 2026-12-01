@@ -45,17 +45,19 @@ const VIEWS_ENOSHIMA = [
   { name: 'e7_photo_b', eye: [3, 33, 38], lookAt: [0, 44, 0] },        // 写真 b・c の構図 (上部のアップ)
 ];
 
-// 小田原城 (天守の中心の地面が原点。+t = 正面 = 駅の方 = 北東。門・橋は t 100〜232 の道沿い)
+// 小田原城 (天守の中心の地面が原点。+t = 正面 = 天守の前の広場の向き (南)、+s = 左 = 東。座標は index.json の extras: 常盤木門 s 143 t 73・銅門 s 226 t 164・住吉橋 s 254 t 192・馬出門 s 280 t 213)
 const VIEWS_ODAWARA = [
   { name: 'o1_front', eye: [6, 8, 62], lookAt: [0, 16, 0] },
   { name: 'o2_top', eye: [14, 24, 36], lookAt: [0, 22, 0] },
   { name: 'o3_side', eye: [-50, 12, 14], lookAt: [0, 16, 0] },
   { name: 'o4_aerial', eye: [30, 70, 80], lookAt: [0, 8, 30] },
-  // 門・橋は地面に沿って置く (道は天守の足元より 4〜8 m 高く、eye で置くと地面の下になる)。常盤木門 t 100・銅門 t 148・住吉橋 t 180・馬出門 t 234 (s 39〜47)
-  { name: 'o5_toki', at: [39, 122], look: [0, -1], pitch: 0.12, dist: 12 },
-  { name: 'o6_bridge', at: [46, 198], look: [0, -1], pitch: 0.15, dist: 14 },
-  { name: 'o8_umadashi', at: [39, 252], look: [0, -1], pitch: 0.12, dist: 12 },
+  // 門・橋は地面に沿って置く (eye で置くと地面の下になることがある)
+  { name: 'o5_toki', at: [128, 73], look: [1, 0], pitch: 0.12, dist: 12 },
+  { name: 'o6_bridge', at: [254, 180], look: [0, 1], pitch: 0.15, dist: 14 },
+  { name: 'o8_umadashi', at: [262, 213], look: [1, 0], pitch: 0.12, dist: 12 },
   { name: 'o7_warp', at: [0, 17], look: [0, -1], pitch: 0.2, dist: 16 },
+  { name: 'o9_wide', eye: [-120, 60, 120], lookAt: [60, 10, 60] },
+  { name: 'o10_rail', eye: [-260, 25, -60], lookAt: [0, 15, 40] },
 ];
 
 (async () => {
