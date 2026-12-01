@@ -99,7 +99,8 @@ const VIEWS_ODAWARA = [
   await page.addStyleTag({ content: '#help{display:none!important}' });
   await page.evaluate(() => { window.__trains.hold = Date.now() / 1000; });
   const frames = (n) => page.evaluate((n) => new Promise((r) => { let k = 0; const fn = () => (++k >= n ? r() : requestAnimationFrame(fn)); requestAnimationFrame(fn); }), n);
-  const extIdle = async () => { for (let k = 0; k < 200; k++) { await frames(2); if (await page.evaluate(() => !window.__railext || window.__railext.stats.idle)) return; } console.log('区間の読み込みが終わらない'); };
+  // 場所を置いた直後は idle が true のまま (読み込みの要求がまだ出ていない) ことがある。少し待ってから、続けて 3 回 idle になるまで待つ
+  const extIdle = async () => { await frames(20); let ok = 0; for (let k = 0; k < 300; k++) { await frames(4); await page.waitForTimeout(300); ok = (await page.evaluate(() => !window.__railext || window.__railext.stats.idle)) ? ok + 1 : 0; if (ok >= 3) return; } console.log('区間の読み込みが終わらない'); };
   for (const v of (lm.look === 'budokan' ? VIEWS_BUDOKAN : lm.look === 'enoshima_sea_candle' ? VIEWS_ENOSHIMA : lm.look === 'odawara_castle' ? VIEWS_ODAWARA : VIEWS)) {
     if (only && !only.split(',').includes(v.name)) continue;
     if (v.eye) {   // カメラを直接置く (塔の座標 [s, 地面からの高さ, t])
