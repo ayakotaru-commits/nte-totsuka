@@ -205,13 +205,15 @@ export function odawaraCastle(world, lm) {
     const roof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 1.6, 4), tile); roof.scale.set(1, 1, 0.55); roof.rotation.y = Math.PI / 4; roof.position.y = 5.5; roof.castShadow = true; gg.add(roof);
     for (const sx of [-1, 1]) { const w = frustum(3.4, 0.6, 3.0, 0.5, 0, 2.3, white); w.position.set(sx * 5.0, 0, 0); gg.add(w); }   // 袖の塀
   }
-  // 住吉橋: 朱塗りの橋 (幅 4 m、長さ 12 m。濠をまたぐ)
+  // 住吉橋: 朱塗りの橋 (幅 4 m、長さ BL m。濠をまたぐ)
+  const BL = 24.0;   // 濠の幅 (約 20 m) より長くし、岸の落ち込みの手前から渡れるようにする (2026-12。歩いて濠に落ちたため)
   if (ex.sumiyoshi) {
     const gg = gateGroup(ex.sumiyoshi), e = ex.sumiyoshi;
-    box(4.2, 0.35, 12.0, 0, -0.35, 0, red, gg);
+    // 橋の長さ。濠の幅 (約 20 m) より長くし、岸の落ち込みの手前から渡れるようにする (2026-12。歩いて濠に落ちたため)
+    box(4.2, 0.35, BL, 0, -0.35, 0, red, gg);
     for (const sx of [-1, 1]) {
-      box(0.18, 0.18, 12.0, sx * 2.0, 0.85, 0, red, gg);
-      for (let k = 0; k <= 8; k++) box(0.2, 1.2, 0.2, sx * 2.0, -0.2, -6 + k * 1.5, red, gg);
+      box(0.18, 0.18, BL, sx * 2.0, 0.85, 0, red, gg);
+      for (let k = 0; k <= BL / 1.5; k++) box(0.2, 1.2, 0.2, sx * 2.0, -0.2, -BL / 2 + k * 1.5, red, gg);
       box(0.9, 5.0, 12.4, sx * 3.0, -5, 0, stone, gg);   // 橋台の石垣 (濠の壁)
     }
     parts.push({ rail: true, e });
@@ -241,8 +243,8 @@ export function odawaraCastle(world, lm) {
     } else if (p.rail) {
       const gyaw = p.e.yaw || 0, c2 = Math.cos(gyaw), s2 = Math.sin(gyaw);
       const L = (lx, lz) => W(p.e.s + c2 * lx + s2 * lz, p.e.t - s2 * lx + c2 * lz);
-      col.poly.push([[L(-2.3, -6.2), L(2.3, -6.2), L(2.3, 6.2), L(-2.3, 6.2)], ...yr(-1.2, 0)]);   // 橋の床 (濠の上を歩ける)
-      for (const sx of [-1, 1]) col.poly.push([[L(sx * 2.0 - 0.1, -6), L(sx * 2.0 + 0.1, -6), L(sx * 2.0 + 0.1, 6), L(sx * 2.0 - 0.1, 6)], ...yr(0, 1.3)]);   // 欄干
+      col.poly.push([[L(-2.3, -BL / 2 - 0.2), L(2.3, -BL / 2 - 0.2), L(2.3, BL / 2 + 0.2), L(-2.3, BL / 2 + 0.2)], ...yr(-1.2, 0)]);   // 橋の床 (濠の上を歩ける)
+      for (const sx of [-1, 1]) col.poly.push([[L(sx * 2.0 - 0.1, -BL / 2), L(sx * 2.0 + 0.1, -BL / 2), L(sx * 2.0 + 0.1, BL / 2), L(sx * 2.0 - 0.1, BL / 2)], ...yr(0, 1.3)]);   // 欄干
     }
   }
   world.addColliders(col, true);
