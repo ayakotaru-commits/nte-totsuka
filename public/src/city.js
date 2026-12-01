@@ -24,6 +24,29 @@ function hash(str) {
 
 const col = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 
+// ---- 粘土風 (?clay。お試し): 建物の色をパステル寄りにし、屋根の縁と壁の角を丸め、窓は単純な形だけにする ----
+export const CLAY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('clay');
+function clayColor(rgb) {
+  const c = new THREE.Color(...rgb), o = {};
+  c.getHSL(o, THREE.SRGBColorSpace);
+  c.setHSL(o.h, Math.min(0.62, o.s * 0.6 + 0.22), Math.min(0.80, Math.max(0.58, o.l * 0.45 + 0.42)), THREE.SRGBColorSpace);
+  return [c.r, c.g, c.b];
+}
+// 輪を内側へ d だけ縮めた輪 (角は斜めの継ぎ目で縮める)。形が崩れるときは null
+function insetRing(ring, d, sgn) {
+  const n = ring.length, out = [];
+  const nrm = (a, c) => { const dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz) || 1; return [-dz / l * sgn, dx / l * sgn]; }; // 内向き
+  for (let i = 0; i < n; i++) {
+    const p = ring[(i + n - 1) % n], q = ring[i], r = ring[(i + 1) % n];
+    const a = nrm(p, q), b = nrm(q, r), k = 1 + a[0] * b[0] + a[1] * b[1];
+    if (k < 0.4) return null;
+    out.push([q[0] + (a[0] + b[0]) / k * d, q[1] + (a[1] + b[1]) / k * d]);
+  }
+  const A0 = Math.abs(signedArea(ring)), A1 = Math.abs(signedArea(out));
+  if (signedArea(out) * signedArea(ring) <= 0 || A1 < A0 * 0.3 || A1 > A0) return null;
+  return out;
+}
+
 // ---- 頂点バッファ組み立て ----
 class GB {
   // mat = true: 材質の番号 (matId。壁・屋根の質感の種類。detail/textures.js が読む) を頂点ごとに持つ。番号は tri() の前に this.mat に入れる
@@ -35,6 +58,18 @@ class GB {
     if (cx * n[0] + cy * n[1] + cz * n[2] < 0) { [b, c] = [c, b]; [ub, uc] = [uc, ub]; }
     this.p.push(...a, ...b, ...c);
     this.n.push(...n, ...n, ...n);
+    this.u.push(...ua, ...ub, ...uc);
+    this.c.push(...color, ...color, ...color);
+    if (this.useMat) this.m.push(this.mat, this.mat, this.mat);
+  }
+  // 頂点ごとに法線を渡す版 (粘土風の丸みの陰影用)。向きの判定は面の法線 n で
+  triN(a, b, c, n, na, nb, nc, ua, ub, uc, color) {
+    const e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2];
+    const e2x = c[0] - a[0], e2y = c[1] - a[1], e2z = c[2] - a[2];
+    const cx = e1y * e2z - e1z * e2y, cy = e1z * e2x - e1x * e2z, cz = e1x * e2y - e1y * e2x;
+    if (cx * n[0] + cy * n[1] + cz * n[2] < 0) { [b, c] = [c, b]; [nb, nc] = [nc, nb]; [ub, uc] = [uc, ub]; }
+    this.p.push(...a, ...b, ...c);
+    this.n.push(...na, ...nb, ...nc);
     this.u.push(...ua, ...ub, ...uc);
     this.c.push(...color, ...color, ...color);
     if (this.useMat) this.m.push(this.mat, this.mat, this.mat);
@@ -684,7 +719,39 @@ export const makeWallMat = (tex) => new THREE.MeshStandardMaterial({
   map: tex.map, emissiveMap: tex.emissiveMap, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0,
   vertexColors: true, roughness: 0.82, metalness: 0.05,
 });
+// 粘土風の窓: 壁の色のまま、丸みのある窓を凹ませたように見せる (白地 x 頂点色)
+function clayWindowTextures(type) {
+  const S = 512, cell = S / TILE;
+  const cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const ev = document.createElement('canvas'); ev.width = ev.height = S;
+  const g = cv.getContext('2d'), e = ev.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, S, S);
+  e.fillStyle = '#000'; e.fillRect(0, 0, S, S);
+  const rnd = hash('clay-' + type);
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+  for (let fy = 0; fy < TILE; fy++) for (let bx = 0; bx < TILE; bx++) {
+    if (fy === 0 && bx === 0) continue; // 左下の 1 コマは窓なし (縁の面が UV 0,0 を参照するため)
+    const x0 = bx * cell, y0 = fy * cell;
+    if (type === 'house' && rnd() < 0.3) continue;
+    const ww = type === 'office' ? cell * 0.62 : cell * 0.42, wh = type === 'office' ? cell * 0.4 : cell * 0.46;
+    const wx = x0 + (cell - ww) / 2, wy = y0 + cell * 0.26;
+    g.fillStyle = 'rgba(0,0,0,0.10)'; rr(wx - 3, wy - 4, ww + 6, wh + 8, 12);   // 窓まわりのくぼみ
+    g.fillStyle = '#6f8fb4'; rr(wx, wy, ww, wh, 9);
+    g.fillStyle = 'rgba(255,255,255,0.35)'; rr(wx + 5, wy + 5, ww * 0.4, wh * 0.22, 4);
+    if (rnd() < 0.4) { e.fillStyle = '#ffd9a0'; e.globalAlpha = 0.6; e.beginPath(); e.roundRect(wx, wy, ww, wh, 9); e.fill(); e.globalAlpha = 1; }
+  }
+  const mk = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  return { map: mk(cv, true), emissiveMap: mk(ev, true) };
+}
 export function makeBuildingMats() {
+  if (CLAY) {
+    const clayWall = (type) => { const m = makeWallMat(clayWindowTextures(type)); m.roughness = 0.62; m.metalness = 0; return m; };
+    return {
+      office: clayWall('office'), house: clayWall('house'), euro: clayWall('house'),
+      roof: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }),
+      pitched: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }),
+    };
+  }
   return {
     office: makeWallMat(facadeTextures('office')),
     house: makeWallMat(facadeTextures('house')),
@@ -705,6 +772,7 @@ export function buildBuildings(buildings, looks = {}, platforms = []) {
     let rc = col((isHouse ? HOUSE_ROOF : OFFICE_ROOF)[Math.floor(rnd() * 4)]);
     const real = b.rc ? roofColor(b.rc) : null; // 航空写真から読んだ屋根の色
     if (real) rc = real;
+    if (CLAY) rc = clayColor(rc);
 
     // 車庫・駐輪場 (屋根だけ): 屋根板と柱
     if (style === 'carport') {
@@ -733,6 +801,7 @@ export function buildBuildings(buildings, looks = {}, platforms = []) {
     let wc;
     if (b.color) { try { wc = col(b.color); } catch { /* ignore */ } }
     if (!wc) wc = col((isHouse ? HOUSE_WALL : OFFICE_WALL)[Math.floor(rnd() * (isHouse ? HOUSE_WALL.length : OFFICE_WALL.length))]);
+    if (CLAY) wc = clayColor(wc);
     const yb = b.y || 0;                           // 基礎の高さ (地形)
     const y0 = yb + (b.minH || 0);
     const r = b.roof;
@@ -751,23 +820,62 @@ export function buildBuildings(buildings, looks = {}, platforms = []) {
       addLookRelief(gb, b, look, y0, y1);
     }
     const rings = look ? [] : [[b.outer, false], ...(b.holes || []).map(h => [h, true])];
+    // 粘土風: 平らな屋根は縁を丸く盛り上げる (穴のある建物は盛らない)
+    const flatTop = CLAY && !r && !b.roofs && !b.mansard && !(b.holes && b.holes.length) && !b.plain;
+    let bev = null;
+    if (flatTop) {
+      const sg = signedArea(b.outer) > 0 ? 1 : -1;
+      const r1 = insetRing(b.outer, 0.15, sg), r2 = r1 && insetRing(b.outer, 0.42, sg);
+      if (r1 && r2) bev = { r1, r2 };
+    }
     for (const [ring, isHole] of rings) {
       const s = (signedArea(ring) > 0 ? 1 : -1) * (isHole ? -1 : 1);
       let per = uoff * F.bay;
-      for (let i = 0; i < ring.length; i++) {
-        const a = ring[i], c = ring[(i + 1) % ring.length];
+      const m = ring.length, eN = [];
+      for (let i = 0; i < m; i++) {
+        const a = ring[i], c = ring[(i + 1) % m], dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz) || 1;
+        eN.push([dz / len * s, 0, -dx / len * s]);
+      }
+      // 角を丸く見せる頂点の法線: 隣の面の向きを混ぜる
+      const vN = CLAY ? ring.map((_, i) => { const p = eN[(i + m - 1) % m], q = eN[i]; return norm([p[0] + q[0], 0, p[2] + q[2]]); }) : null;
+      for (let i = 0; i < m; i++) {
+        const a = ring[i], c = ring[(i + 1) % m];
         const dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz);
         if (len < 0.01) continue;
-        const n = [dz / len * s, 0, -dx / len * s];
+        const n = eN[i];
         const u0 = per / U, u1 = (per + len) / U, v0 = voff, v1 = (y1 - y0) / V + voff;
         const A0 = [a[0], y0, a[1]], B0 = [c[0], y0, c[1]], A1 = [a[0], y1, a[1]], B1 = [c[0], y1, c[1]];
-        wallGB.tri(A0, B0, B1, n, [u0, v0], [u1, v0], [u1, v1], wc);
-        wallGB.tri(A0, B1, A1, n, [u0, v0], [u1, v1], [u0, v1], wc);
+        if (CLAY) {
+          const mixN = (v) => norm([n[0] * 0.55 + v[0] * 0.45, 0, n[2] * 0.55 + v[2] * 0.45]);
+          const na = mixN(vN[i]), nb = mixN(vN[(i + 1) % m]);
+          const tl = (v) => bev ? norm([v[0] * 0.9, 0.45, v[2] * 0.9]) : v;
+          wallGB.triN(A0, B0, B1, n, na, nb, tl(nb), [u0, v0], [u1, v0], [u1, v1], wc);
+          wallGB.triN(A0, B1, A1, n, na, tl(nb), tl(na), [u0, v0], [u1, v1], [u0, v1], wc);
+        } else {
+          wallGB.tri(A0, B0, B1, n, [u0, v0], [u1, v0], [u1, v1], wc);
+          wallGB.tri(A0, B1, A1, n, [u0, v0], [u1, v1], [u0, v1], wc);
+        }
         per += len;
+      }
+      if (bev && !isHole) { // 屋根の縁: 壁の上端 → 内側へ 2 段の斜め面
+        const m = ring.length, stages = [[ring, y1], [bev.r1, y1 + 0.2], [bev.r2, y1 + 0.3]], nrm = [[0.9, 0.45], [0.5, 0.87], [0, 1]];
+        for (let st = 0; st < 2; st++) {
+          const [R0, h0] = stages[st], [R1, h1] = stages[st + 1];
+          for (let i = 0; i < m; i++) {
+            const j = (i + 1) % m;
+            const nn = (k) => norm([vN[k][0] * nrm[st][0], nrm[st][1], vN[k][2] * nrm[st][0]]);
+            const mm = (k) => norm([vN[k][0] * nrm[st + 1][0], nrm[st + 1][1], vN[k][2] * nrm[st + 1][0]]);
+            const P = [R0[i][0], h0, R0[i][1]], Q = [R0[j][0], h0, R0[j][1]], P1 = [R1[i][0], h1, R1[i][1]], Q1 = [R1[j][0], h1, R1[j][1]];
+            const fn = norm([eN[i][0] * nrm[st][0], nrm[st][1], eN[i][2] * nrm[st][0]]);
+            wallGB.triN(P, Q, Q1, fn, nn(i), nn(j), mm(j), Z2, Z2, Z2, wc);
+            wallGB.triN(P, Q1, P1, fn, nn(i), mm(j), mm(i), Z2, Z2, Z2, wc);
+          }
+        }
       }
     }
     let tile = col(ROOF_TILE[Math.floor(rnd() * ROOF_TILE.length)]);
     if (real) tile = real.map(v => Math.min(1, v * TILE_GAIN)); // 瓦のテクスチャで暗くなる分を戻す
+    if (CLAY) tile = clayColor(tile);
     pitched.mat = pickRoofMat(real || tile, hash('roof' + (b.part || b.id))());
     if (r && r.t === 'skel') addSkelRoof(pitched, b.outer, y1, r, tile);
     else if (r) addPitched(pitched, roof, r, y1, tile, wc);
@@ -779,6 +887,7 @@ export function buildBuildings(buildings, looks = {}, platforms = []) {
       addFlat(roof, b.outer, b.holes, y1, rc, UP);
     }
     else if (b.mansard) addMansard(roof, b.outer, y1, col(b.mansard), rc);
+    else if (bev) addFlat(roof, bev.r2, [], y1 + 0.3, rc, UP);
     else addFlat(roof, b.outer, b.holes, y1, rc, UP);
     if (y0 > 0.1) addFlat(roof, b.outer, b.holes, y0, rc.map(v => v * 0.6), DOWN);
   }
