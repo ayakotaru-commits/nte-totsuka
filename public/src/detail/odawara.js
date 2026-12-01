@@ -145,6 +145,8 @@ export function odawaraCastle(world, lm) {
   const tz = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.4), win); tz.position.set(ax, 1.4, az + 2.56); g.add(tz);   // 入口
   add(hip(10.0, 7.6, 3.0, 4.4, 1.9, tile)).position.set(ax, 0, az);
   // ---------- 本丸広場 (砂利。前の側) ----------
+  // 広場の地面は天守の足元 (gy = 天守の丘の上) より 5.3 m 低い (国土地理院の標高: 広場 15.7 m・天守の丘 21 m。2026-12 に歩いて確認)。同じ高さに置くと宙に浮き、道筋から上れない
+  const PLAZA_DY = -5.3;
   const plazaTex = canvasTexture(128, 128, (c) => {
     c.fillStyle = '#b9ad94'; c.fillRect(0, 0, 128, 128);
     let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -152,7 +154,7 @@ export function odawaraCastle(world, lm) {
   });
   plazaTex.wrapS = plazaTex.wrapT = THREE.RepeatWrapping; plazaTex.repeat.set(14, 9);
   const plaza = new THREE.Mesh(new THREE.PlaneGeometry(76, 48), M('#ffffff', { map: plazaTex, roughness: 1 }));
-  plaza.rotation.x = -Math.PI / 2; plaza.position.set(5, 0.08, 36); plaza.receiveShadow = true; g.add(plaza);
+  plaza.rotation.x = -Math.PI / 2; plaza.position.set(5, PLAZA_DY + 0.08, 36); plaza.receiveShadow = true; g.add(plaza);
   // 松と桜
   const trees = [[-22, 24, 'p'], [-16, 52, 's'], [-30, 40, 'p'], [30, 56, 's'], [44, 22, 'p'], [-6, 58, 'p'], [24, 18, 's'], [-26, 12, 's']];
   const trunkM = M('#4a3a2a'), pineM = M('#2f5a34', { roughness: 1 }), sakuraM = M('#e7b7c2', { roughness: 1 });
@@ -219,7 +221,7 @@ export function odawaraCastle(world, lm) {
   const gy = lm.gy;
   const rect = (cx, cz, w, d) => [W(cx - w / 2, cz - d / 2), W(cx + w / 2, cz - d / 2), W(cx + w / 2, cz + d / 2), W(cx - w / 2, cz + d / 2)];
   const col = { poly: [], line: [], circle: [] };
-  col.poly.push([rect(5, 36, 76, 48), gy - 5, gy + 0.1]);          // 本丸広場 (地形の区間が読み込まれる前にワープしても立てる)
+  col.poly.push([rect(5, 36, 76, 48), gy + PLAZA_DY - 5, gy + PLAZA_DY + 0.1]);          // 本丸広場 (地形の区間が読み込まれる前にワープしても立てる)
   col.poly.push([rect(0, 0, bw0 - 1.0, bd0 - 1.0), gy - 5, gy + BASE_H + 0.2]);   // 天守台 (石垣。足元の広がりで)
   col.poly.push([rect(0, 0, TIERS[0].w + 0.4, TIERS[0].d + 0.4), gy + BASE_H, gy + TOP_Y]);   // 天守本体
   col.poly.push([rect(ax, az, 7.4, 5.0), gy - 5, gy + 7.4]);   // 付櫓
