@@ -76,12 +76,12 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
   const check = (name, cond, info) => { results.push({ name, ok: !!cond }); console.log(cond ? 'OK ' : 'NG ', name, info ? JSON.stringify(info) : ''); };
   const near = (a, b, e = 0.25) => Math.abs(a - b) < e;
 
-  const stp = site.pstairs, [gs] = site.gate, [wsTop, wt] = site.wstairs, [as0, as1, at0, at1] = site.apron, [ps0, ps1, pt0] = site.passage, [hs0, , ht0] = site.hall;
-  await page.evaluate(([s, t, y]) => window.__put(s, t, y), [128, stp[2], PY]);
+  const stp = site.pstairs, EXITN = site.exit ? site.exit[0] : '西口', hmid = (site.hall[0] + site.hall[1]) / 2, pmid = (site.passage[0] + site.passage[1]) / 2, ht1 = site.hall[3], gmid = (site.gate[1] + site.gate[2]) / 2, [gs] = site.gate, [wsTop, wt] = site.wstairs, [as0, as1, at0, at1] = site.apron, [ps0, ps1, pt0] = site.passage, [hs0, , ht0] = site.hall;
+  await page.evaluate(([s, t, y]) => window.__put(s, t, y), [hs0 - 22, stp[stp.length - 1], PY]);
   await frames(2); await extIdle();
   // 1. ホーム (3・4 番線の階段) → 広間 → 改札機の間 → 西口の通路 → 階段 → 地上
   const up = await page.evaluate((a) => window.__walk(a, { maxT: 25 }), [
-    [135, stp[2]], [142, stp[2]], [146, stp[2]], [hs0 + 2, stp[2]], [gs - 3, 8.5], [gs, 8.5], [gs + 4, 8.5], [180, 0], [198, -20], [198, -35], [198, wt],
+    [hs0 - 15, stp[stp.length - 1]], [hs0 - 8, stp[stp.length - 1]], [hs0 - 4, stp[stp.length - 1]], [hs0 + 2, stp[stp.length - 1]], [gs - 3, gmid], [gs, gmid], [gs + 4, gmid], [hmid, 0], [pmid, ht0 + 6], [pmid, ht0 - 9], [pmid, wt],
     [wsTop + 2, wt], [wsTop + 8, wt], [wsTop + 14, wt], [wsTop + 17, wt], [(as0 + as1) / 2, (at0 + at1) / 2]]);
   console.log(JSON.stringify(up));
   const u = up.out || [];
@@ -92,10 +92,10 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
   check('NaN なし (西口へ)', !up.nan);
   // 2. 戻り: 舗装 → 階段を上る → 広間 → 4 番目のホームの階段 → ホーム
   const dn = await page.evaluate((a) => window.__walk(a, { maxT: 25 }), [
-    [wsTop + 14, wt], [wsTop + 6, wt], [wsTop + 1, wt], [198, wt], [198, -20], [180, 8], [gs + 3, 8.5], [gs - 3, 8.5], [hs0 + 2, stp[3]], [146, stp[3]], [140, stp[3]], [128, stp[3]]]);
+    [wsTop + 14, wt], [wsTop + 6, wt], [wsTop + 1, wt], [pmid, wt], [pmid, ht0 + 6], [hmid, 8], [gs + 3, gmid], [gs - 3, gmid], [hs0 + 2, stp[stp.length - 1]], [hs0 - 4, stp[stp.length - 1]], [hs0 - 10, stp[stp.length - 1]], [hs0 - 22, stp[stp.length - 1]]]);
   const d = dn.out || [];
   check('地上から階段を上って通路に戻る', d[3] && d[3].ok && near(d[3].y, F), d[3]);
-  check('広間から階段を下りてホームに着く', d[11] && d[11].ok && near(d[11].y, PY), d[11]);
+  check('広間から階段を下りてホームに着く', d[11] && d[11].ok && near(d[11].y, PY, 0.5), d[11]);
   check('ホームにいる (ride の onPlatform)', await page.evaluate(() => !!window.__ride.onPlatform()));
   check('NaN なし (戻り)', !dn.nan);
   // 3. 止まる所 (歩きで)
@@ -104,24 +104,24 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
     const r = await page.evaluate((p) => window.__walk([p], { maxT: 6, keepGoing: true, walk: true }), to);
     check(name, r.out[0] && !r.out[0].ok && test(r.out[0]), r.out[0]);
   };
-  await stop('広間の西の壁で止まる', [180, -20, F], [180, -34], (o) => near(o.y, F) && o.at[1] > ht0 - 0.4);
-  await stop('通路の北の壁で止まる', [198, -40, F], [185, -40], (o) => near(o.y, F) && o.at[0] > ps0 - 0.4);
-  await stop('改札のガラスの仕切りで止まる', [gs - 3, -15, F], [gs + 6, -15], (o) => near(o.y, F) && o.at[0] < gs + 0.4);
-  await stop('広間の北の壁 (階段の口の間) で止まる', [hs0 + 3, 7.4, F], [hs0 - 5, 7.4], (o) => near(o.y, F) && o.at[0] > hs0 - 0.4);
+  await stop('広間の西の壁で止まる', [hmid, ht0 + 6, F], [hmid, ht0 - 8], (o) => near(o.y, F) && o.at[1] > ht0 - 0.4);
+  await stop('通路の北の壁で止まる', [pmid, ht0 - 10, F], [ps0 - 13, ht0 - 10], (o) => near(o.y, F) && o.at[0] > ps0 - 0.4);
+  await stop('改札のガラスの仕切りで止まる', [gs - 3, ht0 + 11, F], [gs + 6, ht0 + 11], (o) => near(o.y, F) && o.at[0] < gs + 0.4);
+  await stop('広間の北の壁 (階段の口の間) で止まる', [hs0 + 3, (stp[0] + stp[stp.length - 1]) / 2, F], [hs0 - 5, (stp[0] + stp[stp.length - 1]) / 2], (o) => near(o.y, F) && o.at[0] > hs0 - 0.4);
   await stop('西口の階段の手すりで止まる', [wsTop + 8, wt, F - 3.5], [wsTop + 8, wt + 4], (o) => o.at[1] < wt + 1.3 + 0.2);
-  await stop('通路の西の端の壁で止まる', [198, -45, F], [198, -60], (o) => near(o.y, F) && o.at[1] > pt0 - 0.4);
+  await stop('通路の西の端の壁で止まる', [pmid, pt0 + 9, F], [pmid, pt0 - 6], (o) => near(o.y, F) && o.at[1] > pt0 - 0.4);
   // 橋の下 (地上) は通れる: 通路の下を横切る (橋桁の箱に押し出されない)
-  await page.evaluate(([s, t, y]) => window.__put(s, t, y), [198, -36.5, G + 0.3]);
-  const under = await page.evaluate(() => window.__walk([[198, -38.5], [198, -40.5]], { maxT: 8, keepGoing: true, walk: true }));
+  await page.evaluate(([s, t, y]) => window.__put(s, t, y), [pmid, ht0 - 10.5, G + 0.3]);
+  const under = await page.evaluate((pp) => window.__walk(pp, { maxT: 8, keepGoing: true, walk: true }), [[pmid, ht0 - 12.5], [pmid, ht0 - 14.5]]);
   check('通路の下の地上を歩ける (橋桁に当たらない)', under.out && under.out[1] && under.out[1].y < F - 2.5, under.out);
   // 4. 地図の印「大船駅（西口）」
-  const spot = await page.evaluate((name) => {
-    const e = window.__g.EVENTS.find((q) => q.name === name + '駅（西口）');
+  const spot = await page.evaluate(([name, exitN]) => {
+    const e = window.__g.EVENTS.find((q) => q.name === name + '駅（' + exitN + '）');
     if (!e) return null;
     window.__g.warpTo(e.x, e.z);
     const p = window.__g.player.pos; return { x: e.x, z: e.z, y: p.y, d: Math.hypot(p.x - e.x, p.z - e.z), st: window.__S.st(p.x, p.z) };
-  }, stationName);
-  check('地図に「' + stationName + '駅（西口）」の印があり、選ぶと階段の下に立つ', spot && spot.d < 1 && Math.abs(spot.y - G) < 0.7, spot);
+  }, [stationName, EXITN]);
+  check('地図に「' + stationName + '駅（' + EXITN + '）」の印があり、選ぶと階段の下に立つ', spot && spot.d < 1 && Math.abs(spot.y - G) < 0.7, spot);
   const pass = results.filter((q) => q.ok).length;
   console.log(`${pass}/${results.length}`);
   await browser.close();

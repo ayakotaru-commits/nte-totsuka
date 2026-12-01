@@ -19,9 +19,10 @@ def kind_of(w):
     return "secondary" if w >= 13 else "tertiary" if w >= 8 else "unclassified" if w >= 5.5 else "residential"
 
 
-def build(roads, buildings, zones, H, in_zone, walk_w=2.0, walk_min=5.5):
+def build(roads, buildings, zones, H, in_zone, walk_w=2.0, walk_min=5.5, gaps=()):
     """roads = [[幅, x, z, ...]]、buildings = [{id, outer, holes, y, h, minH}] (範囲の外も含めてよい)、
-    zones = 作り込みの範囲、in_zone(zone, x, z) → 範囲の中か、H(x, z) = 地面の高さ"""
+    zones = 作り込みの範囲、in_zone(zone, x, z) → 範囲の中か、H(x, z) = 地面の高さ。
+    gaps = [(x, z, r)] この半径の中を通るガードパイプ (と当たり判定) は作らない (駅の出口の前など、道筋が道路の外から車道へ出る所。小田原駅東口で止められた)"""
     city_roads = []
     for n, rd in enumerate(roads):
         w = rd[0]
@@ -37,16 +38,19 @@ def build(roads, buildings, zones, H, in_zone, walk_w=2.0, walk_min=5.5):
 
     p = BP.build_street_props({"roads": city_roads, "sites": []}, world, H, 0.0, 0.0, big, col, mirror_ok=ok)   # カーブミラーの上限 150 は範囲の中だけで数える (#145)
 
+    def in_gap(pts):
+        return any(math.hypot(x - gx, z - gz) < gr for x, z in pts for gx, gz, gr in gaps)
+
     out = {
         "poles": [q for q in p["poles"] if ok(q["x"], q["z"])],
         "wires": [q for q in p["wires"] if ok(q[0], q[2]) or ok(q[3], q[5])],
         "paint": [q for q in p["paint"] if ok(q[0], q[1])],
         "tomare": [q for q in p["tomare"] if ok(q[0], q[1])],
-        "guardRails": [g for g in p["guardRails"] if all(ok(q[0], q[1]) for q in g[:1])],
+        "guardRails": [g for g in p["guardRails"] if all(ok(q[0], q[1]) for q in g[:1]) and not (gaps and in_gap([(q[0], q[1]) for q in g]))],
         "vending": [q for q in p["vending"] if ok(q["x"], q["z"])],
         "mirrors": [q for q in p["mirrors"] if ok(q["x"], q["z"])],
     }
     cols = {"circle": [c for c in col.circle if ok(c[0], c[1])], "box": [c for c in col.box if ok(c[0], c[1])],
-            "line": [c for c in col.line if ok(c[2], c[3])]}
+            "line": [c for c in col.line if ok(c[2], c[3]) and not (gaps and in_gap([(c[k], c[k + 1]) for k in range(2, len(c) - 2, 3)]))]}
     out["cols"] = cols
     return out

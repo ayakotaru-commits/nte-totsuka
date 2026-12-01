@@ -16,6 +16,7 @@ import { buildBuildings, makeBuildingMats } from '../city.js';
 import { buildProps } from './props.js';
 import { releaseGeometryAfterUpload } from '../lowmem.js';
 import { TreeLayer } from '../trees.js';
+import { makeWaterMaterial } from './water.js';
 
 const RAIL_TOP = 0.55;   // レールの上面 (地面から)。tools/rail_ext.py と同じ
 const DECK_T = 1.2;     // 高架の橋桁の厚さ (砕石の下面から)。tools/rail_ext.py と同じ
@@ -574,6 +575,43 @@ export function buildRailExt(ext, world, mainBounds, opts = {}) {
       }
       const bk = 'br' + keyOf(a, b);
       if (world && !propCols.has(bk)) { propCols.add(bk); world.addColliders({ poly: polys, line: lines }, true); }
+    }
+
+    // 作り込みの水域 (濠・池。tools/detail_water.py): 水面 (岸の浅さ・波・泡。detail/water.js) と、落ちない柵 (輪郭に沿った線。橋の近くは空ける)。
+    // 水域の地形は rail_ext.py が掘ってある (水面は岸より 1 m 低い)
+    if (D.detail_water && D.detail_water.length) {
+      const wm = makeWaterMaterial({ areas: D.detail_water.map((w) => ({ kind: 'water', outer: w.outer, holes: w.holes })) });
+      wm.mat.side = THREE.DoubleSide;
+      const brs = (D.detail_bridges || []).map((br) => ({ hw: br[0] / 2 + 3.5, P: br.slice(1) }));
+      const nearBridge = (x, z) => brs.some(({ hw, P }) => P.some(([bx, bz], k) => {
+        if (k === 0) return Math.hypot(bx - x, bz - z) < hw;
+        const [px, pz] = P[k - 1], dx = bx - px, dz = bz - pz, L2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((x - px) * dx + (z - pz) * dz) / L2));
+        return Math.hypot(px + dx * t - x, pz + dz * t - z) < hw;
+      }));
+      const fence = [];
+      for (const w of D.detail_water) {
+        const sh = new THREE.Shape(w.outer.map(([x, z]) => new THREE.Vector2(x, z)));
+        for (const h of w.holes || []) sh.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, z))));
+        const sg = new THREE.ShapeGeometry(sh), sp = sg.attributes.position, n = sp.count, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+        for (let k = 0; k < n; k++) { pos[k * 3] = sp.getX(k); pos[k * 3 + 1] = w.y; pos[k * 3 + 2] = sp.getY(k); col.set([0.62, 0.78, 0.84], k * 3); nor[k * 3 + 1] = 1; }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+        geo.setIndex(sg.getIndex().array.length ? Array.from(sg.getIndex().array) : null);
+        const m = mesh(geo, wm.mat, 'ext_detail_water', false, true);
+        if (wm.onRender) m.onBeforeRender = wm.onRender;
+        for (const ring of [w.outer, ...(w.holes || [])]) {
+          let cur = null;
+          for (let k = 0; k <= ring.length; k++) {
+            const [ax, az] = ring[k % ring.length], [bx, bz] = ring[(k + 1) % ring.length];
+            if (nearBridge((ax + bx) / 2, (az + bz) / 2) || nearBridge(ax, az)) { cur = null; continue; }
+            if (!cur) { cur = [0.35, 3.0, ax, az, w.bank - 1]; fence.push(cur); }
+            cur.push(bx, bz, w.bank - 1);
+          }
+        }
+      }
+      const wk = 'wt' + keyOf(a, b);
+      if (world && fence.length && !propCols.has(wk)) { propCols.add(wk); world.addColliders({ line: fence }, true); }
     }
 
     // 木: 区間ごとに葉の板の木 (trees.js。街と同じ形) の材料を作り、層への入れ替えは update() がまとめてやる (updateExtTrees)

@@ -209,6 +209,9 @@ def split(E):
     # 作り込みの橋: 点の列の最初の点の区間へ (橋は 1 つの区間におさまるとは限らないが、短い。読み込み前の区間側は railext.js の通り高さ未登録のまま)
     for br in E.get("detail_bridges", ()):
         chunk(ck(br[1][0], br[1][1])).setdefault("detail_bridges", []).append(br)
+    # 作り込みの水域 (濠・池): 外周の最初の点の区間へ (railext.js は水面を区間ごとに描く。区間をまたぐ水域は、まだ未対応 → 工程 2 の記録)
+    for w in E.get("detail_water", ()):
+        chunk(ck(w["outer"][0][0], w["outer"][0][1])).setdefault("detail_water", []).append(w)
     # 作り込みの地面の種類 (2 m 升目): 区間 + まわり 2 升の窓に切る
     for cv in E.get("detail_cover", ()):
         st = cv["step"]

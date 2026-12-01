@@ -45,6 +45,19 @@ const VIEWS_ENOSHIMA = [
   { name: 'e7_photo_b', eye: [3, 33, 38], lookAt: [0, 44, 0] },        // 写真 b・c の構図 (上部のアップ)
 ];
 
+// 小田原城 (天守の中心の地面が原点。+t = 正面 = 駅の方 = 北東。門・橋は t 100〜232 の道沿い)
+const VIEWS_ODAWARA = [
+  { name: 'o1_front', eye: [6, 8, 62], lookAt: [0, 16, 0] },
+  { name: 'o2_top', eye: [14, 24, 36], lookAt: [0, 22, 0] },
+  { name: 'o3_side', eye: [-50, 12, 14], lookAt: [0, 16, 0] },
+  { name: 'o4_aerial', eye: [30, 70, 80], lookAt: [0, 8, 30] },
+  // 門・橋は地面に沿って置く (道は天守の足元より 4〜8 m 高く、eye で置くと地面の下になる)。常盤木門 t 100・銅門 t 148・住吉橋 t 180・馬出門 t 234 (s 39〜47)
+  { name: 'o5_toki', at: [39, 122], look: [0, -1], pitch: 0.12, dist: 12 },
+  { name: 'o6_bridge', at: [46, 198], look: [0, -1], pitch: 0.15, dist: 14 },
+  { name: 'o8_umadashi', at: [39, 252], look: [0, -1], pitch: 0.12, dist: 12 },
+  { name: 'o7_warp', at: [0, 17], look: [0, -1], pitch: 0.2, dist: 16 },
+];
+
 (async () => {
   const args = process.argv.slice(2);
   const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : (args.splice(i, 2)[1] || true); };
@@ -88,8 +101,9 @@ const VIEWS_ENOSHIMA = [
   await page.addStyleTag({ content: '#help{display:none!important}' });
   await page.evaluate(() => { window.__trains.hold = Date.now() / 1000; });
   const frames = (n) => page.evaluate((n) => new Promise((r) => { let k = 0; const fn = () => (++k >= n ? r() : requestAnimationFrame(fn)); requestAnimationFrame(fn); }), n);
-  const extIdle = async () => { for (let k = 0; k < 200; k++) { await frames(2); if (await page.evaluate(() => !window.__railext || window.__railext.stats.idle)) return; } console.log('区間の読み込みが終わらない'); };
-  for (const v of (lm.look === 'budokan' ? VIEWS_BUDOKAN : lm.look === 'enoshima_sea_candle' ? VIEWS_ENOSHIMA : VIEWS)) {
+  // 場所を置いた直後は idle が true のまま (読み込みの要求がまだ出ていない) ことがある。少し待ってから、続けて 3 回 idle になるまで待つ
+  const extIdle = async () => { await frames(20); let ok = 0; for (let k = 0; k < 300; k++) { await frames(4); await page.waitForTimeout(300); ok = (await page.evaluate(() => !window.__railext || window.__railext.stats.idle)) ? ok + 1 : 0; if (ok >= 3) return; } console.log('区間の読み込みが終わらない'); };
+  for (const v of (lm.look === 'budokan' ? VIEWS_BUDOKAN : lm.look === 'enoshima_sea_candle' ? VIEWS_ENOSHIMA : lm.look === 'odawara_castle' ? VIEWS_ODAWARA : VIEWS)) {
     if (only && !only.split(',').includes(v.name)) continue;
     if (v.eye) {   // カメラを直接置く (塔の座標 [s, 地面からの高さ, t])
       const [ex, ez] = XZ(v.eye[0], v.eye[2]), [lx0, lz0] = XZ(v.lookAt[0], v.lookAt[2]);

@@ -184,6 +184,19 @@ def make_ortho_gsi(out, nx, nz, gx0, gz0):
     print(f"航空写真 (国土地理院 z18) {nx}x{nz}")
 
 
+def lidar_indexed(bbox):
+    """神奈川県の箱の中でも、点群の索引 (県の配布元) に無い所がある (小田原。索引のタイルが 403)。取れなければ県外と同じ扱い (空の DSM と国土地理院の写真)"""
+    old = FL.BBOX
+    FL.BBOX = bbox
+    try:
+        return bool(FL.mesh_list())
+    except Exception as ex:   # noqa: BLE001  (HTTP 403 など)
+        print(f"点群の索引が取れない ({ex}) → 点群なしで作る")
+        return False
+    finally:
+        FL.BBOX = old
+
+
 def landmark_args(name):
     """設定の landmarks[name] → (bbox 文字列, 置き場)。detail_bbox があればそれ、無ければ作り込みの範囲 (周り detail_r・道筋の両側 route_w) + 20 m"""
     root = pathlib.Path(__file__).resolve().parent.parent
@@ -216,7 +229,7 @@ def main():
     T, err = local_fit(bbox)
     print(f"座標変換の最大誤差 {err:.2f} m")
     nx, nz, gx0, gz0 = grid_for(bbox, a.margin)
-    kana = in_kanagawa(bbox)
+    kana = in_kanagawa(bbox) and lidar_indexed(bbox)
     if a.only != "ortho":
         if kana:
             make_dsm(bbox, out, T, nx, nz, gx0, gz0)

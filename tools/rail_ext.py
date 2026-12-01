@@ -805,6 +805,25 @@ def own_profile(P, lines, depths, rtcode="JR", viaduct=0.0, not_ug=()):
     return sm, tun
 
 
+def narrow_apart(A, B, k_a, want, half):
+    """駅のまわりで、2 本の道筋 A・B の間が want m より広い所を want m まで寄せる (B だけ動かす)。国土地理院の軌道を自動でたどると、
+    駅の渡り線で上下線のうち 1 本が 30 m 離れた別の軌道に入ることがある (二宮・国府津)。A の点 k_a を中心に、half m は全部、その先 150 m で 0 まで減らす"""
+    out = []
+    for k, (x, z) in enumerate(B):
+        _, ka = nearest_on(A, x, z)
+        s = abs(ka - k_a) * STEP
+        w = 1.0 if s <= half else (0.5 + 0.5 * math.cos(math.pi * min(1.0, (s - half) / 150.0)))
+        ax, az = A[ka]
+        g = math.hypot(x - ax, z - az)
+        if w <= 0.001 or g <= want or k == 0 or k == len(B) - 1:
+            out.append((x, z))
+            continue
+        f = (g - (g - want) * w) / g
+        out.append((ax + (x - ax) * f, az + (z - az) * f))
+    B[:] = out
+    return len(out)
+
+
 def spread_apart(A, B, k_a, want, half):
     """駅のまわりで、2 本の道筋 A・B (点の列) の間を want m に広げる (地下の駅: 国土地理院の軌道は 2 本が約 5 m 間隔で描かれているが、
     島式ホームの駅では 10 m 以上離れる)。A の点 k_a を中心に、half m は全部、その先 150 m で 0 まで減らす。B は A に近い点を同じだけ逆へ"""
@@ -1042,6 +1061,18 @@ def main(routes_only=None, region=None):
             y0 = er["E"][1]
             er["y"] = [y0 + (h - y0) * min(1, (n + 1) * STEP / (BLEND + 50)) for n, h in enumerate(hs)]
         for st in ext["stations"]:
+            if st.get("spread") or st.get("narrow"):   # 上下線の間を設定の値にそろえる (狭いなら広げ、広いなら寄せる)。島式ホームの幅に合わせる
+                cx_, cz_ = to_local(st["lat"], st["lon"])
+                yk_ = [er for er in mine if er["line"] == st["lines"][0] and nearest_on(er["P"], cx_, cz_)[0] < 80]
+                if len(yk_) == 2:
+                    A_, B_ = yk_[0]["P"], yk_[1]["P"]
+                    _, ka_ = nearest_on(A_, cx_, cz_)
+                    half_ = st.get("length", PLAT_LEN) / 2 + 20
+                    if st.get("narrow"):
+                        narrow_apart(A_, B_, ka_, st["narrow"], half_)
+                    else:
+                        gap_ = spread_apart(A_, B_, ka_, st["spread"], half_)
+                    print(f"  {st['name']}: 上下線の間を {st.get('narrow') or st.get('spread')} m にそろえた")
             s_ = build_station(st, mine, tracks, grid)
             if s_:
                 stations.append(s_)
@@ -1214,6 +1245,18 @@ def main(routes_only=None, region=None):
             for j in range(int((cz_ - CUT_W - z0) // T_STEP), int((cz_ + CUT_W - z0) // T_STEP) + 2):
                 if math.hypot(x0 + i * T_STEP - cx_, z0 + j * T_STEP - cz_) <= CUT_W:
                     carve[(i, j)] = min(carve.get((i, j), 1e9), bed - 0.1)
+    # 作り込みの範囲の水辺 (濠・池・川。detail_water.py): 水面を作り、水域の地形を掘る (標高タイルの水域は岸と同じ高さなので、掘らないと水面が地面に重なる)
+    detail_water = []
+    water_dirs = {ROOT / "data" / "raw" / "ext" / lm["look"] for lm in cfg.get("landmarks", []) if lm.get("water")}   # 設定 landmarks の water: true の範囲だけ (濠のある小田原城)
+    zones_w = [zn for zn in zones_all if zn[5] in water_dirs]
+    if zones_w:
+        import detail_water as DW
+        for zn in zones_w:
+            xs_ = [zn[0] - zn[2], zn[0] + zn[2]] + [q[0] for q in zn[3]]
+            zs_ = [zn[1] - zn[2], zn[1] + zn[2]] + [q[1] for q in zn[3]]
+            pad_ = max(zn[2], zn[4]) + 60
+            detail_water += DW.make(water_polys((min(xs_) - pad_, min(zs_) - pad_, max(xs_) + pad_, max(zs_) + pad_)), dem0, lambda x, z, zn=zn: detail_in(zn, x, z))
+        print(f"作り込みの水域: {len(detail_water)} (水面の高さ " + ", ".join(f"{w['y']}" for w in detail_water[:8]) + ")")
     rows, cells = [], 0
     for j in np.nonzero(near.any(axis=1))[0]:
         j = int(j)
@@ -1231,6 +1274,8 @@ def main(routes_only=None, region=None):
                     continue
                 v = dem0(x0 + i * T_STEP, z)
                 c = carve.get((i, j))
+                if detail_water and any(detail_in(zn, x0 + i * T_STEP, z) for zn in zones_w):
+                    v = DW.carve_height(x0 + i * T_STEP, z, v, detail_water)
                 span.append(round((min(v, c) if c is not None else v) * 100))
             rows.append(span)
             cells += i1 - i0 + 1
@@ -1424,7 +1469,7 @@ def main(routes_only=None, region=None):
             wi.write_text(json.dumps({"buildings": detail_buildings, "boxes": [{"id": f"bx{n}", "outer": b[0], "y": b[1], "h": b[2]} for n, b in enumerate(near_b)], "trees": tr}, separators=(",", ":")), encoding="utf-8")
             print(f"  作り込みの地面: 升目 {st['cells']} (草 {st['n'][1]}・舗装 {st['n'][2]}・土 {st['n'][3]}・木の下 {st['n'][4]}・明るい舗装 {st['n'][5]}・水 {st['n'][6]})、点群の高さのずれ {st['bias']} m、木 {st['trees']} 本")
         bl = [{"id": f"p{n}", "outer": r_, "y": 0, "h": 8} for n, r_ in enumerate(all_rings)]
-        detail_props = DP.build(out_roads, bl, [z[0] for z in zone_data], lambda x, z: dem(x, z) or 0.0, detail_in)
+        detail_props = DP.build(out_roads, bl, [z[0] for z in zone_data], lambda x, z: dem(x, z) or 0.0, detail_in, gaps=[(q[0], q[1], 8.0) for z_ in zone_data if len(z_[0][3]) for q in (z_[0][3][0], z_[0][3][-1], z_[0][3][-2], z_[0][3][-3][:2]) if z_[0][5] in water_dirs])   # 設定 water: true (小田原城) の道筋の始点・終点の前は、ガードパイプを空ける
         print("  作り込みの小物: " + "・".join(f"{k} {len(detail_props[k])}" for k in ("poles", "wires", "paint", "tomare", "guardRails", "vending", "mirrors")))
 
     # ---------- 木: 建物・線路・道路から離れた所に、9 m 四方に 1 本くらい (決まりで散らす) ----------
@@ -1556,7 +1601,7 @@ def main(routes_only=None, region=None):
     out_path = OUT_REGION if RG else OUT
     out_path.write_text(json.dumps({
         "source": "国土地理院ベクトルタイル・標高タイル、国土交通省 PLATEAU 横浜市 (2024)・鎌倉市 (2024)・川崎市 (2022)・東京都 23 区 (2020)、木の位置: 神奈川県 3次元点群 (CC BY 4.0)・東京都デジタルツイン実現プロジェクト 区部点群 (CC BY)・OpenStreetMap contributors 千葉県 (ODbL)",
-        "routes": out_routes, "stations": stations, "terrain": terrain, "coarse": coarse, "buildings": buildings, **({"detail_buildings": detail_buildings} if detail_buildings else {}), **({"detail_cover": detail_cover} if detail_cover else {}), **({"detail_props": detail_props} if detail_props else {}), **({"detail_bridges": detail_bridges} if detail_bridges else {}),
+        "routes": out_routes, "stations": stations, "terrain": terrain, "coarse": coarse, "buildings": buildings, **({"detail_buildings": detail_buildings} if detail_buildings else {}), **({"detail_cover": detail_cover} if detail_cover else {}), **({"detail_props": detail_props} if detail_props else {}), **({"detail_bridges": detail_bridges} if detail_bridges else {}), **({"detail_water": DW.export(detail_water)} if detail_water else {}),
         "poles": poles, "roads": out_roads, **({"walks": out_walks} if out_walks else {}), "trees": trees, "portals": portals, **({"piers": piers} if piers else {}),
         **({"landmarks": lmarks} if lmarks else {}),
         **({"lines": {L["id"]: {k: L[k] for k in ("name", "band", "cars", "period", "phase", "dirs") if k in L} for L in cfg["lines"]}} if cfg.get("lines") else {}),
@@ -1766,6 +1811,8 @@ def site_frames(stations):
         dx, dz = mid[-1][0] - mid[0][0], mid[-1][1] - mid[0][1]
         L = math.hypot(dx, dz)
         sx, sz = dx / L, dz / L
+        if site.get("rot180"):   # 向きを 180° まわす (s・t とも逆): 出口が -t の側になるようにそろえる (小田原: 東口が -t)
+            sx, sz = -sx, -sz
         cx, cz = mid[len(mid) // 2]
         f = {"cx": round(cx, 2), "cz": round(cz, 2), "sx": round(sx, 6), "sz": round(sz, 6), "nx": round(sz, 6), "nz": round(-sx, 6)}
         s0, s1, t0, t1 = site["clear"]
