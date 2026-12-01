@@ -22,6 +22,13 @@ const VIEWS_BRIDGE = [   // 橋上駅舎 (大船)
   { name: 'b7_exterior', at: [215, 20], y: 'G', look: [-1, -0.2], pitch: 0.12, dist: 20 },
   { name: 'b8_platform_far', at: [60, 0], y: 'P', look: [1, 0], pitch: 0.1, dist: 14 },
 ];
+const VIEWS_ODAWARA = [   // 橋上駅舎 (小田原。向きを 180° まわした座標。出口は -t の東口)
+  { name: 'o1_aerial', at: [30, -50], y: 'G', look: [-0.3, 1], pitch: 0.6, dist: 110 },
+  { name: 'o2_east_stairs', at: [55, -74], y: 'G', look: [-1, 0], pitch: 0.2, dist: 18 },
+  { name: 'o3_passage', at: [16, -40], y: 'F', look: [0, -1], pitch: 0.06, dist: 9 },
+  { name: 'o4_hall', at: [8, 0], y: 'F', look: [-1, 0.1], pitch: 0.08, dist: 10 },
+  { name: 'o5_platform_stairs', at: [-52, 0.5], y: 'P', look: [1, 0], pitch: 0.2, dist: 12 },
+];
 const VIEWS_UG = [   // 地下駅の出口 (九段下)。出口は s=54 (靖国通りの南の歩道)。広間は床 F = -14.33
   { name: 'u1_entrance', at: [54, 27], y: 'G', look: [0, -1], pitch: 0.3, dist: 8 },
   { name: 'u2_entrance_high', at: [54, 24], y: 'G', look: [0, -1], pitch: 0.9, dist: 11 },
@@ -101,7 +108,7 @@ const VIEWS = [
   await page.evaluate(() => { window.__trains.hold = Date.now() / 1000; });
   const frames = (n) => page.evaluate((n) => new Promise((r) => { let k = 0; const fn = () => (++k >= n ? r() : requestAnimationFrame(fn)); requestAnimationFrame(fn); }), n);
   const extIdle = async () => { for (let k = 0; k < 200; k++) { await frames(2); if (await page.evaluate(() => !window.__railext || window.__railext.stats.idle)) return; } console.log('区間の読み込みが終わらない'); };
-  for (const v of (bridge ? VIEWS_BRIDGE : st.site && st.site.kind === 'underground' ? VIEWS_UG : VIEWS)) {
+  for (const v of (bridge ? (st.site.rot180 ? VIEWS_ODAWARA : VIEWS_BRIDGE) : st.site && st.site.kind === 'underground' ? VIEWS_UG : VIEWS)) {
     if (only && !only.split(',').includes(v.name)) continue;
     const [x, z] = XZ(...v.at), y = typeof v.y === 'number' ? v.y : v.y === 'P' ? f.py : v.y === 'F' ? f.gy + floor : f.gy;
     const [lx, lz] = [f.sx * v.look[0] + f.nx * v.look[1], f.sz * v.look[0] + f.nz * v.look[1]];
