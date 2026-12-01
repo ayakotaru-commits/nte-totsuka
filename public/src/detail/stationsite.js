@@ -879,9 +879,9 @@ function buildBridgeSite(st, world) {
   }
   for (const x of [-1, 1]) hq(IN, gs - 3, gs + 3, (x < 0 ? gt0 - 3.6 : gt1 + 0.6), (x < 0 ? gt0 - 0.6 : gt1 + 3.6), F + 0.015, COL.tactile);   // (改札の前後の点字ブロックの代わりの帯)
   // 柱 (広間。薄いサーモン色の丸い柱)
-  for (const s of [174, 188]) for (const t of [-12, 2, 16, 30]) { cyl(IN, s, t, 0.42, F, CEILH, COL.salmon, 14); postC(s, t, 0.42, F, CEILH); }
+  for (const s of (site.columns ? site.columns.s : [174, 188])) for (const t of (site.columns ? site.columns.t : [-12, 2, 16, 30])) { cyl(IN, s, t, 0.42, F, CEILH, COL.salmon, 14); postC(s, t, 0.42, F, CEILH); }
   // 橋桁の柱 (通路の下。地面から)
-  for (const t of [-31, -43]) for (const s of [ps0 + 1, ps1 - 1]) { cyl(S, s, t, 0.5, GW - 2, SLAB, CONC); postC(s, t, 0.5, GW - 1, SLAB); }
+  for (const t of (site.piers || [-31, -43])) for (const s of [ps0 + 1, ps1 - 1]) { cyl(S, s, t, 0.5, GW - 2, SLAB, CONC); postC(s, t, 0.5, GW - 1, SLAB); }
   // 照明
   const lamps = [];
   for (let s = hs0 + 3; s < hs1 - 1; s += 6) for (let t = ht0 + 4; t < ht1 - 2; t += 7) lamps.push([s, t, CEILH - 0.03, 2.2, 0.4]);
@@ -891,7 +891,8 @@ function buildBridgeSite(st, world) {
   const pl = { L: 0 };
   for (const tc of site.pstairs) { const r = flight(hs0, -1, tc, 2.6, F, PY, S, COL.tileD); pl.L = r.L; }
   // 案内 (階段の口の上、広間の側。ホームの番線)
-  const GUIDE = [['1・2番線', '東海道線'], ['3・4番線', '東海道線'], ['5・6番線', '横須賀線'], ['7・8番線', '横須賀線']];
+  const GUIDE = site.guide || [['1・2番線', '東海道線'], ['3・4番線', '東海道線'], ['5・6番線', '横須賀線'], ['7・8番線', '横須賀線']];
+  const EXIT = site.exit || ['西口', 'West Exit'];   // 地上への出口の名前 (大船は西口、小田原は東口)
   site.pstairs.forEach((t, i) => sign(text([[GUIDE[i][0], 46, 44, '#fff'], [GUIDE[i][1] + ' ↑', 32, 92, '#ffd84a']], '#1d2a3a', '#fff'), 512, 128, hs0 + 0.35, t, F + 2.7, 2.8, 0.7, 1, true));
 
   // ---- 西口: 通路の南の壁の口から、地上 (GW) への階段 (屋根なし) と、下の舗装 ----
@@ -899,9 +900,9 @@ function buildBridgeSite(st, world) {
   box(S, as0, as1, at0, at1, GW - 0.6, GW + 0.06, COL.pave, 'b', COL.pave);
   for (const t of [at0 + 0.1, at1 - 0.1]) wallC(as0, t, as1, t, GW, 1.0, 0.08);   // 舗装の端の柵
   // 案内: 西口 (通路の入口の上と、通路の端)、駅名 (広間の南の壁の外)、改札
-  sign(text([['西口', 66, 50, '#fff', 90, 'left'], ['West Exit  ←', 34, 100, '#fff', 90, 'left']], '#2f9a5c', '#fff'), 512, 128, (ps0 + ps1) / 2, ht0 + 0.2, F + 3.0, 3.4, 0.85, 1);
-  sign(text([['西口', 66, 50, '#fff', 90, 'left'], ['West Exit  ↓', 34, 100, '#fff', 90, 'left']], '#2f9a5c', '#fff'), 512, 128, (ps0 + ps1) / 2, pt0 + 0.06, F + 2.6, 3.4, 0.85, 1);
-  sign(text([['JR', 70, 64, '#2f9a5c', 60], ['大船駅', 76, 64, '#3a3a3a', 300], ['Ofuna Station', 40, 66, '#3a3a3a', 640, 'left']], '#f6f6f2', '#333'), 1024, 128, (hs0 + hs1) / 2 + 2, hs1 + 0.06, F + 3.5, 14, 0.8, 1, true);
+  sign(text([[EXIT[0], 66, 50, '#fff', 90, 'left'], [EXIT[1] + '  ←', 34, 100, '#fff', 90, 'left']], '#2f9a5c', '#fff'), 512, 128, (ps0 + ps1) / 2, ht0 + 0.2, F + 3.0, 3.4, 0.85, 1);
+  sign(text([[EXIT[0], 66, 50, '#fff', 90, 'left'], [EXIT[1] + '  ↓', 34, 100, '#fff', 90, 'left']], '#2f9a5c', '#fff'), 512, 128, (ps0 + ps1) / 2, pt0 + 0.06, F + 2.6, 3.4, 0.85, 1);
+  sign(text([['JR', 70, 64, '#2f9a5c', 60], [st.name + '駅', 76, 64, '#3a3a3a', 300], [st.roman + ' Station', 40, 66, '#3a3a3a', 640, 'left']], '#f6f6f2', '#333'), 1024, 128, (hs0 + hs1) / 2 + 2, hs1 + 0.06, F + 3.5, 14, 0.8, 1, true);
   sign(text([['改札', 60, 56, '#fff', 40, 'left'], ['Ticket Gates', 28, 98, '#fff', 40, 'left']], '#2f9a5c', '#fff'), 384, 128, gs, (gt0 + gt1) / 2, F + 2.75, 2.8, 0.7, 1, true);
 
   // ---- 形をまとめる ----

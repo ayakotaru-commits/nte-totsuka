@@ -1797,6 +1797,8 @@ def site_frames(stations):
         dx, dz = mid[-1][0] - mid[0][0], mid[-1][1] - mid[0][1]
         L = math.hypot(dx, dz)
         sx, sz = dx / L, dz / L
+        if site.get("rot180"):   # 向きを 180° まわす (s・t とも逆): 出口が -t の側になるようにそろえる (小田原: 東口が -t)
+            sx, sz = -sx, -sz
         cx, cz = mid[len(mid) // 2]
         f = {"cx": round(cx, 2), "cz": round(cz, 2), "sx": round(sx, 6), "sz": round(sz, 6), "nx": round(sz, 6), "nz": round(-sx, 6)}
         s0, s1, t0, t1 = site["clear"]
