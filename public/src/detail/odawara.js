@@ -145,6 +145,8 @@ export function odawaraCastle(world, lm) {
   const tz = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.4), win); tz.position.set(ax, 1.4, az + 2.56); g.add(tz);   // 入口
   add(hip(10.0, 7.6, 3.0, 4.4, 1.9, tile)).position.set(ax, 0, az);
   // ---------- 本丸広場 (砂利。前の側) ----------
+  // 広場の地面は天守の足元 (gy = 天守の丘の上) より 5.3 m 低い (国土地理院の標高: 広場 15.7 m・天守の丘 21 m。2026-12 に歩いて確認)。同じ高さに置くと宙に浮き、道筋から上れない
+  const PLAZA_DY = -5.3;
   const plazaTex = canvasTexture(128, 128, (c) => {
     c.fillStyle = '#b9ad94'; c.fillRect(0, 0, 128, 128);
     let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -152,7 +154,7 @@ export function odawaraCastle(world, lm) {
   });
   plazaTex.wrapS = plazaTex.wrapT = THREE.RepeatWrapping; plazaTex.repeat.set(14, 9);
   const plaza = new THREE.Mesh(new THREE.PlaneGeometry(76, 48), M('#ffffff', { map: plazaTex, roughness: 1 }));
-  plaza.rotation.x = -Math.PI / 2; plaza.position.set(5, 0.08, 36); plaza.receiveShadow = true; g.add(plaza);
+  plaza.rotation.x = -Math.PI / 2; plaza.position.set(5, PLAZA_DY + 0.08, 36); plaza.receiveShadow = true; g.add(plaza);
   // 松と桜
   const trees = [[-22, 24, 'p'], [-16, 52, 's'], [-30, 40, 'p'], [30, 56, 's'], [44, 22, 'p'], [-6, 58, 'p'], [24, 18, 's'], [-26, 12, 's']];
   const trunkM = M('#4a3a2a'), pineM = M('#2f5a34', { roughness: 1 }), sakuraM = M('#e7b7c2', { roughness: 1 });
@@ -203,13 +205,15 @@ export function odawaraCastle(world, lm) {
     const roof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 1.6, 4), tile); roof.scale.set(1, 1, 0.55); roof.rotation.y = Math.PI / 4; roof.position.y = 5.5; roof.castShadow = true; gg.add(roof);
     for (const sx of [-1, 1]) { const w = frustum(3.4, 0.6, 3.0, 0.5, 0, 2.3, white); w.position.set(sx * 5.0, 0, 0); gg.add(w); }   // 袖の塀
   }
-  // 住吉橋: 朱塗りの橋 (幅 4 m、長さ 12 m。濠をまたぐ)
+  // 住吉橋: 朱塗りの橋 (幅 4 m、長さ BL m。濠をまたぐ)
+  const BL = 24.0;   // 濠の幅 (約 20 m) より長くし、岸の落ち込みの手前から渡れるようにする (2026-12。歩いて濠に落ちたため)
   if (ex.sumiyoshi) {
     const gg = gateGroup(ex.sumiyoshi), e = ex.sumiyoshi;
-    box(4.2, 0.35, 12.0, 0, -0.35, 0, red, gg);
+    // 橋の長さ。濠の幅 (約 20 m) より長くし、岸の落ち込みの手前から渡れるようにする (2026-12。歩いて濠に落ちたため)
+    box(4.2, 0.35, BL, 0, -0.35, 0, red, gg);
     for (const sx of [-1, 1]) {
-      box(0.18, 0.18, 12.0, sx * 2.0, 0.85, 0, red, gg);
-      for (let k = 0; k <= 8; k++) box(0.2, 1.2, 0.2, sx * 2.0, -0.2, -6 + k * 1.5, red, gg);
+      box(0.18, 0.18, BL, sx * 2.0, 0.85, 0, red, gg);
+      for (let k = 0; k <= BL / 1.5; k++) box(0.2, 1.2, 0.2, sx * 2.0, -0.2, -BL / 2 + k * 1.5, red, gg);
       box(0.9, 5.0, 12.4, sx * 3.0, -5, 0, stone, gg);   // 橋台の石垣 (濠の壁)
     }
     parts.push({ rail: true, e });
@@ -219,7 +223,7 @@ export function odawaraCastle(world, lm) {
   const gy = lm.gy;
   const rect = (cx, cz, w, d) => [W(cx - w / 2, cz - d / 2), W(cx + w / 2, cz - d / 2), W(cx + w / 2, cz + d / 2), W(cx - w / 2, cz + d / 2)];
   const col = { poly: [], line: [], circle: [] };
-  col.poly.push([rect(5, 36, 76, 48), gy - 5, gy + 0.1]);          // 本丸広場 (地形の区間が読み込まれる前にワープしても立てる)
+  col.poly.push([rect(5, 36, 76, 48), gy + PLAZA_DY - 5, gy + PLAZA_DY + 0.1]);          // 本丸広場 (地形の区間が読み込まれる前にワープしても立てる)
   col.poly.push([rect(0, 0, bw0 - 1.0, bd0 - 1.0), gy - 5, gy + BASE_H + 0.2]);   // 天守台 (石垣。足元の広がりで)
   col.poly.push([rect(0, 0, TIERS[0].w + 0.4, TIERS[0].d + 0.4), gy + BASE_H, gy + TOP_Y]);   // 天守本体
   col.poly.push([rect(ax, az, 7.4, 5.0), gy - 5, gy + 7.4]);   // 付櫓
@@ -239,8 +243,8 @@ export function odawaraCastle(world, lm) {
     } else if (p.rail) {
       const gyaw = p.e.yaw || 0, c2 = Math.cos(gyaw), s2 = Math.sin(gyaw);
       const L = (lx, lz) => W(p.e.s + c2 * lx + s2 * lz, p.e.t - s2 * lx + c2 * lz);
-      col.poly.push([[L(-2.3, -6.2), L(2.3, -6.2), L(2.3, 6.2), L(-2.3, 6.2)], ...yr(-1.2, 0)]);   // 橋の床 (濠の上を歩ける)
-      for (const sx of [-1, 1]) col.poly.push([[L(sx * 2.0 - 0.1, -6), L(sx * 2.0 + 0.1, -6), L(sx * 2.0 + 0.1, 6), L(sx * 2.0 - 0.1, 6)], ...yr(0, 1.3)]);   // 欄干
+      col.poly.push([[L(-2.3, -BL / 2 - 0.2), L(2.3, -BL / 2 - 0.2), L(2.3, BL / 2 + 0.2), L(-2.3, BL / 2 + 0.2)], ...yr(-1.2, 0)]);   // 橋の床 (濠の上を歩ける)
+      for (const sx of [-1, 1]) col.poly.push([[L(sx * 2.0 - 0.1, -BL / 2), L(sx * 2.0 + 0.1, -BL / 2), L(sx * 2.0 + 0.1, BL / 2), L(sx * 2.0 - 0.1, BL / 2)], ...yr(0, 1.3)]);   // 欄干
     }
   }
   world.addColliders(col, true);

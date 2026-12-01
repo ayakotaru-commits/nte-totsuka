@@ -587,11 +587,12 @@ def build_station(st, ext_routes, tracks, grid):
 def make_platform(st, spec, A, ka, pairs, stop_routes):
     """A の点 ka のまわりの、縁の点の組 pairs = [(k (A の点の番号), a, b, y)] からホーム。a → b の向きに 1.62 m ずつ内側が縁"""
     left, right, ys = [], [], []
+    edge = st.get("edge", 1.62)   # 軌道の中心からホームの縁まで (m)。電車の車体の半幅は 1.475 m (駅の設定 edge で変える)
     for k, a, b, y in pairs:
         d = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
         ux, uz = (b[0] - a[0]) / d, (b[1] - a[1]) / d
-        left.append([round(a[0] + ux * 1.62, 2), round(a[1] + uz * 1.62, 2)])
-        right.append([round(b[0] - ux * 1.62, 2), round(b[1] - uz * 1.62, 2)])
+        left.append([round(a[0] + ux * edge, 2), round(a[1] + uz * edge, 2)])
+        right.append([round(b[0] - ux * edge, 2), round(b[1] - uz * edge, 2)])
         ys.append(round(y + PLAT_Y, 2))
     m = len(left) // 2
     c0, c1 = max(0, m - 20), min(len(left), m + 20)
@@ -1375,15 +1376,31 @@ def main(routes_only=None, region=None):
     zones_b = zones_all
     sea_dirs = {ROOT / "data" / "raw" / "ext" / lm["look"] for lm in cfg.get("landmarks", []) if lm.get("sea_bridge")}
 
+    pad_zones = [(detail_zones([lm_])[0], lm_["bridge_pad"]) for lm_ in cfg.get("landmarks", []) if lm_.get("bridge_pad") and ("route" in lm_ or "detail_r" in lm_)]
+
     def bridge_of(pts, w, g0, g1, i0, i1):
         """pts の i0〜i1 番目の点 (2 m おきに引き直した列) を、高さ g0 → g1 の路面にする"""
         sub = pts[i0:i1 + 1]
+        # 橋の両端を岸の上へ延ばす (設定 landmarks[].bridge_pad m)。地形の格子 (5 m) が岸の高さと穴 (-REF) の間をなだらかに結ぶため、岸の手前から地面が落ち込み、
+        # 橋の端が落ち込みの中に始まって歩いて渡れない (小田原城の濠。#192)。延ばした部分は端の高さのまま
+        pad = max([lm_pad for zn_, lm_pad in pad_zones if detail_in(zn_, sub[0][0], sub[0][1])] or [0.0])
         tot = sum(math.hypot(q[0] - p_[0], q[1] - p_[1]) for p_, q in zip(sub, sub[1:])) or 1.0
         run, out = 0.0, []
         for k, q in enumerate(sub):
             if k:
                 run += math.hypot(q[0] - sub[k - 1][0], q[1] - sub[k - 1][1])
             out.append([round(q[0], 1), round(q[1], 1), round(g0 + (g1 - g0) * run / tot + 0.1, 2)])
+        if pad > 0 and len(sub) >= 2 and any(dem0(q[0], q[1]) < -REF + 1.0 for q in sub):   # 水の上 (標高タイルに値が無い所をまたぐ橋) だけ。陸の窪みの橋は端で道が曲がるので延ばさない
+            def ext(a_, b_, g_):   # 端の先へ 2 m おきに pad m まで。高さは、そこの地面 (穴なら端の高さ) を端の高さ ± 0.3 m の中に収めたもの
+                el = math.hypot(a_[0] - b_[0], a_[1] - b_[1]) or 1.0
+                o_ = []
+                for d_ in range(2, int(pad // 2) * 2 + 1, 2):
+                    x_, z_ = a_[0] + (a_[0] - b_[0]) / el * d_, a_[1] + (a_[1] - b_[1]) / el * d_
+                    h_ = dem(x_, z_)
+                    h_ = g_ if h_ is None or h_ < -REF + 1.0 else max(g_ - 0.3, min(g_ + 0.3, h_))
+                    o_.append([round(x_, 1), round(z_, 1), round(h_ + 0.1, 2)])
+                return o_
+            out = ext(sub[0], sub[1], g0)[::-1] + out + ext(sub[-1], sub[-2], g1)
         return [round(w, 1)] + out
 
     for rd in roads if zones_b else []:
@@ -1850,7 +1867,9 @@ def landmark_frames(lms):
         ex = {}   # 本体の外の付属物 (田安門など): 本体の座標 (s = 左、t = 前。yaw は本体からの相対) と地面の高さの差 dy
         for e in lm.get("extras", []):
             ex_x, ex_z = to_local(e["lat"], e["lon"])
-            h2 = sorted(dem0(ex_x + dx, ex_z + dz) for dx in range(-3, 4, 3) for dz in range(-3, 4, 3))
+            h2 = sorted(v for v in (dem(ex_x + dx, ex_z + dz) for dx in range(-3, 4, 3) for dz in range(-3, 4, 3)) if v is not None)
+            if len(h2) < 5:   # 足元が水 (標高タイルに値が無い。濠の上の橋) → 岸の高さ: 周り 8〜20 m の値の中央値 (-REF = 海面の穴に落とさない)
+                h2 = sorted(v for v in (dem(ex_x + r_ * math.cos(a_ * math.pi / 8), ex_z + r_ * math.sin(a_ * math.pi / 8)) for r_ in (8, 14, 20) for a_ in range(16)) if v is not None) or [-REF]
             ddx, ddz = ex_x - x, ex_z - z
             ex[e["name"]] = {"s": round(math.cos(m["yaw"]) * ddx - math.sin(m["yaw"]) * ddz, 2), "t": round(math.sin(m["yaw"]) * ddx + math.cos(m["yaw"]) * ddz, 2),
                              "dy": round(h2[len(h2) // 2] - m["gy"], 2), "yaw": round(math.radians(e.get("yaw_deg", 0)) - m["yaw"], 4)}
