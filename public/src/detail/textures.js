@@ -2,6 +2,7 @@
 // 元の色は残し、素材画像を平均色で割った「明暗の模様」を掛け合わせる。
 import * as THREE from 'three';
 import { TOUCH } from '../touch.js';
+import { CLAY } from '../city.js';
 
 const DIR = 'assets/detail/';
 const loader = new THREE.TextureLoader();
@@ -48,9 +49,11 @@ export async function applyTextures({ built, cx, cz, R }) {
     uCo: { value: conc.diff }, uCoN: { value: conc.nor }, uCoAvg: { value: conc.avg },
     uGlass: { value: 6.0 }, // ガラスの映り込みの強さ (空の映り込み envI に掛ける倍率)
   };
-  for (const k of ['office', 'house', 'euro']) patchWall(built.mats[k], wallU, k);
-  patchRoof(built.mats.roof, { ...common, uRoofTex: { value: conc.diff }, uRoofAvg: { value: conc.avg }, uRoofN: { value: conc.nor } });
-  patchPitched(built.mats.pitched, { ...common });
+  if (!CLAY) { // 粘土風 (?clay) の建物は、実物の模様・目地・つやを付けない
+    for (const k of ['office', 'house', 'euro']) patchWall(built.mats[k], wallU, k);
+    patchRoof(built.mats.roof, { ...common, uRoofTex: { value: conc.diff }, uRoofAvg: { value: conc.avg }, uRoofN: { value: conc.nor } });
+    patchPitched(built.mats.pitched, { ...common });
+  }
 
   return { set: (v) => { common.uDetOn.value = v ? 1 : 0; } };
 }
