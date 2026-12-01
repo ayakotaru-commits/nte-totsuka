@@ -1245,6 +1245,18 @@ def main(routes_only=None, region=None):
             for j in range(int((cz_ - CUT_W - z0) // T_STEP), int((cz_ + CUT_W - z0) // T_STEP) + 2):
                 if math.hypot(x0 + i * T_STEP - cx_, z0 + j * T_STEP - cz_) <= CUT_W:
                     carve[(i, j)] = min(carve.get((i, j), 1e9), bed - 0.1)
+    # 作り込みの範囲の水辺 (濠・池・川。detail_water.py): 水面を作り、水域の地形を掘る (標高タイルの水域は岸と同じ高さなので、掘らないと水面が地面に重なる)
+    detail_water = []
+    water_dirs = {ROOT / "data" / "raw" / "ext" / lm["look"] for lm in cfg.get("landmarks", []) if lm.get("water")}   # 設定 landmarks の water: true の範囲だけ (濠のある小田原城)
+    zones_w = [zn for zn in zones_all if zn[5] in water_dirs]
+    if zones_w:
+        import detail_water as DW
+        for zn in zones_w:
+            xs_ = [zn[0] - zn[2], zn[0] + zn[2]] + [q[0] for q in zn[3]]
+            zs_ = [zn[1] - zn[2], zn[1] + zn[2]] + [q[1] for q in zn[3]]
+            pad_ = max(zn[2], zn[4]) + 60
+            detail_water += DW.make(water_polys((min(xs_) - pad_, min(zs_) - pad_, max(xs_) + pad_, max(zs_) + pad_)), dem0, lambda x, z, zn=zn: detail_in(zn, x, z))
+        print(f"作り込みの水域: {len(detail_water)} (水面の高さ " + ", ".join(f"{w['y']}" for w in detail_water[:8]) + ")")
     rows, cells = [], 0
     for j in np.nonzero(near.any(axis=1))[0]:
         j = int(j)
@@ -1262,6 +1274,8 @@ def main(routes_only=None, region=None):
                     continue
                 v = dem0(x0 + i * T_STEP, z)
                 c = carve.get((i, j))
+                if detail_water and any(detail_in(zn, x0 + i * T_STEP, z) for zn in zones_w):
+                    v = DW.carve_height(x0 + i * T_STEP, z, v, detail_water)
                 span.append(round((min(v, c) if c is not None else v) * 100))
             rows.append(span)
             cells += i1 - i0 + 1
@@ -1587,7 +1601,7 @@ def main(routes_only=None, region=None):
     out_path = OUT_REGION if RG else OUT
     out_path.write_text(json.dumps({
         "source": "国土地理院ベクトルタイル・標高タイル、国土交通省 PLATEAU 横浜市 (2024)・鎌倉市 (2024)・川崎市 (2022)・東京都 23 区 (2020)、木の位置: 神奈川県 3次元点群 (CC BY 4.0)・東京都デジタルツイン実現プロジェクト 区部点群 (CC BY)・OpenStreetMap contributors 千葉県 (ODbL)",
-        "routes": out_routes, "stations": stations, "terrain": terrain, "coarse": coarse, "buildings": buildings, **({"detail_buildings": detail_buildings} if detail_buildings else {}), **({"detail_cover": detail_cover} if detail_cover else {}), **({"detail_props": detail_props} if detail_props else {}), **({"detail_bridges": detail_bridges} if detail_bridges else {}),
+        "routes": out_routes, "stations": stations, "terrain": terrain, "coarse": coarse, "buildings": buildings, **({"detail_buildings": detail_buildings} if detail_buildings else {}), **({"detail_cover": detail_cover} if detail_cover else {}), **({"detail_props": detail_props} if detail_props else {}), **({"detail_bridges": detail_bridges} if detail_bridges else {}), **({"detail_water": DW.export(detail_water)} if detail_water else {}),
         "poles": poles, "roads": out_roads, **({"walks": out_walks} if out_walks else {}), "trees": trees, "portals": portals, **({"piers": piers} if piers else {}),
         **({"landmarks": lmarks} if lmarks else {}),
         **({"lines": {L["id"]: {k: L[k] for k in ("name", "band", "cars", "period", "phase", "dirs") if k in L} for L in cfg["lines"]}} if cfg.get("lines") else {}),
