@@ -1469,7 +1469,7 @@ def main(routes_only=None, region=None):
             wi.write_text(json.dumps({"buildings": detail_buildings, "boxes": [{"id": f"bx{n}", "outer": b[0], "y": b[1], "h": b[2]} for n, b in enumerate(near_b)], "trees": tr}, separators=(",", ":")), encoding="utf-8")
             print(f"  作り込みの地面: 升目 {st['cells']} (草 {st['n'][1]}・舗装 {st['n'][2]}・土 {st['n'][3]}・木の下 {st['n'][4]}・明るい舗装 {st['n'][5]}・水 {st['n'][6]})、点群の高さのずれ {st['bias']} m、木 {st['trees']} 本")
         bl = [{"id": f"p{n}", "outer": r_, "y": 0, "h": 8} for n, r_ in enumerate(all_rings)]
-        detail_props = DP.build(out_roads, bl, [z[0] for z in zone_data], lambda x, z: dem(x, z) or 0.0, detail_in, gaps=[(q[0], q[1], 8.0) for z_ in zone_data if len(z_[0][3]) for q in (z_[0][3][0], z_[0][3][-1]) if z_[0][5] in water_dirs])   # 設定 water: true (小田原城) の道筋の始点・終点の前は、ガードパイプを空ける
+        detail_props = DP.build(out_roads, bl, [z[0] for z in zone_data], lambda x, z: dem(x, z) or 0.0, detail_in, gaps=[(q[0], q[1], 8.0) for z_ in zone_data if len(z_[0][3]) for q in (z_[0][3][0], z_[0][3][-1], z_[0][3][-2], z_[0][3][-3][:2]) if z_[0][5] in water_dirs])   # 設定 water: true (小田原城) の道筋の始点・終点の前は、ガードパイプを空ける
         print("  作り込みの小物: " + "・".join(f"{k} {len(detail_props[k])}" for k in ("poles", "wires", "paint", "tomare", "guardRails", "vending", "mirrors")))
 
     # ---------- 木: 建物・線路・道路から離れた所に、9 m 四方に 1 本くらい (決まりで散らす) ----------
