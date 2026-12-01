@@ -1390,7 +1390,7 @@ def main(routes_only=None, region=None):
             if k:
                 run += math.hypot(q[0] - sub[k - 1][0], q[1] - sub[k - 1][1])
             out.append([round(q[0], 1), round(q[1], 1), round(g0 + (g1 - g0) * run / tot + 0.1, 2)])
-        if pad > 0 and len(sub) >= 2:
+        if pad > 0 and len(sub) >= 2 and any(dem0(q[0], q[1]) < -REF + 1.0 for q in sub):   # 水の上 (標高タイルに値が無い所をまたぐ橋) だけ。陸の窪みの橋は端で道が曲がるので延ばさない
             def ext(a_, b_, g_):   # 端の先へ 2 m おきに pad m まで。高さは、そこの地面 (穴なら端の高さ) を端の高さ ± 0.3 m の中に収めたもの
                 el = math.hypot(a_[0] - b_[0], a_[1] - b_[1]) or 1.0
                 o_ = []
