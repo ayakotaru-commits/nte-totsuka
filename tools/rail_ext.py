@@ -265,9 +265,10 @@ def path_len(path, i0=0):
     return sum(math.hypot(path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]) for i in range(i0, len(path) - 1))
 
 
-def next_tracks(tracks, grid, path, used):
+def next_tracks(tracks, grid, path, used, gap=False):
     """今の終わりから乗り移れる線の候補 [(点数, j, k, u, 向き)] (線ごとにいちばん点数の高い線分)。
-    1 m 以内に無ければ、タイルの境目のすき間を越えた先の 1 本"""
+    1 m 以内に無ければ、タイルの境目のすき間を越えた先の 1 本 (gap=True は、あっても足す。route_to 用: 通る点の線が
+    すき間の先にあるとき、手前の別の線に乗り移れる所があるとすき間を越えられなかった = 二宮・国府津の via)"""
     tail = path[-1]
     dx, dz = tail[0] - path[-2][0], tail[1] - path[-2][1]
     L = math.hypot(dx, dz) or 1
@@ -291,7 +292,7 @@ def next_tracks(tracks, grid, path, used):
         score = abs(cos) - d * 0.1
         if j not in cands or score > cands[j][0]:
             cands[j] = (score, j, k, u, cos > 0)
-    if cands:
+    if cands and not gap:
         return sorted(cands.values(), key=lambda c: -c[0])
     # タイルの境目のすき間: 60 m 先までの、今の向きの延長線から 1.5 m (+ 先へ行くほど少し広く) 以内の線
     best = None
@@ -311,6 +312,8 @@ def next_tracks(tracks, grid, path, used):
                         c = (ex * ux + ez * uz) / el
                         if abs(c) > math.cos(math.radians(20)) and (best is None or lat + along * 0.01 < best[0]):
                             best = (lat + along * 0.01, j, k, 0.0, c > 0)
+    if cands:
+        return sorted(cands.values(), key=lambda c: -c[0]) + ([best] if best and best[1] not in cands else [])
     return [best] if best else []
 
 
@@ -347,7 +350,7 @@ def route_to(tracks, grid, path, used, target, max_d=4000.0, hop=30.0):
     import heapq
     tx, tz = target
     heap, n = [], 0
-    for c in next_tracks(tracks, grid, path, used):
+    for c in next_tracks(tracks, grid, path, used, True):
         heap.append((0.0, n, c, None)); n += 1
     heapq.heapify(heap)
     seen = set()
@@ -369,7 +372,7 @@ def route_to(tracks, grid, path, used, target, max_d=4000.0, hop=30.0):
         seg = P[k:] if f else P[:k + 2][::-1]
         tail2 = [P[-2], P[-1]] if f else [P[1], P[0]]
         u2 = used | {j}
-        for c2 in next_tracks(tracks, grid, tail2, u2):
+        for c2 in next_tracks(tracks, grid, tail2, u2, True):
             heapq.heappush(heap, (cost + path_len(seg) + hop, n, c2, chain)); n += 1
     return False
 
