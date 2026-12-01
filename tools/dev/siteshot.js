@@ -28,6 +28,10 @@ const VIEWS_ODAWARA = [   // 橋上駅舎 (小田原。向きを 180° まわし
   { name: 'o3_passage', at: [16, -40], y: 'F', look: [0, -1], pitch: 0.06, dist: 9 },
   { name: 'o4_hall', at: [8, 0], y: 'F', look: [-1, 0.1], pitch: 0.08, dist: 10 },
   { name: 'o5_platform_stairs', at: [-52, 0.5], y: 'P', look: [1, 0], pitch: 0.2, dist: 12 },
+  { name: 'o6_plat_west', at: [0, 0], y: 'P', look: [0, 1], pitch: 0.1, dist: 9 },
+  { name: 'o7_plat_east', at: [0, 0], y: 'P', look: [0, -1], pitch: 0.1, dist: 9 },
+  { name: 'o8_plat_along', at: [-20, 0], y: 'P', look: [1, 0], pitch: 0.12, dist: 18 },
+  { name: 'o9_plat_north', at: [30, 0], y: 'P', look: [-0.4, 1], pitch: 0.2, dist: 12 },
 ];
 const VIEWS_UG = [   // 地下駅の出口 (九段下)。出口は s=54 (靖国通りの南の歩道)。広間は床 F = -14.33
   { name: 'u1_entrance', at: [54, 27], y: 'G', look: [0, -1], pitch: 0.3, dist: 8 },

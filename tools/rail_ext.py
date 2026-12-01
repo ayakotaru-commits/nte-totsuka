@@ -587,11 +587,12 @@ def build_station(st, ext_routes, tracks, grid):
 def make_platform(st, spec, A, ka, pairs, stop_routes):
     """A の点 ka のまわりの、縁の点の組 pairs = [(k (A の点の番号), a, b, y)] からホーム。a → b の向きに 1.62 m ずつ内側が縁"""
     left, right, ys = [], [], []
+    edge = st.get("edge", 1.62)   # 軌道の中心からホームの縁まで (m)。電車の車体の半幅は 1.475 m (駅の設定 edge で変える)
     for k, a, b, y in pairs:
         d = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
         ux, uz = (b[0] - a[0]) / d, (b[1] - a[1]) / d
-        left.append([round(a[0] + ux * 1.62, 2), round(a[1] + uz * 1.62, 2)])
-        right.append([round(b[0] - ux * 1.62, 2), round(b[1] - uz * 1.62, 2)])
+        left.append([round(a[0] + ux * edge, 2), round(a[1] + uz * edge, 2)])
+        right.append([round(b[0] - ux * edge, 2), round(b[1] - uz * edge, 2)])
         ys.append(round(y + PLAT_Y, 2))
     m = len(left) // 2
     c0, c1 = max(0, m - 20), min(len(left), m + 20)
@@ -1850,7 +1851,9 @@ def landmark_frames(lms):
         ex = {}   # 本体の外の付属物 (田安門など): 本体の座標 (s = 左、t = 前。yaw は本体からの相対) と地面の高さの差 dy
         for e in lm.get("extras", []):
             ex_x, ex_z = to_local(e["lat"], e["lon"])
-            h2 = sorted(dem0(ex_x + dx, ex_z + dz) for dx in range(-3, 4, 3) for dz in range(-3, 4, 3))
+            h2 = sorted(v for v in (dem(ex_x + dx, ex_z + dz) for dx in range(-3, 4, 3) for dz in range(-3, 4, 3)) if v is not None)
+            if len(h2) < 5:   # 足元が水 (標高タイルに値が無い。濠の上の橋) → 岸の高さ: 周り 8〜20 m の値の中央値 (-REF = 海面の穴に落とさない)
+                h2 = sorted(v for v in (dem(ex_x + r_ * math.cos(a_ * math.pi / 8), ex_z + r_ * math.sin(a_ * math.pi / 8)) for r_ in (8, 14, 20) for a_ in range(16)) if v is not None) or [-REF]
             ddx, ddz = ex_x - x, ex_z - z
             ex[e["name"]] = {"s": round(math.cos(m["yaw"]) * ddx - math.sin(m["yaw"]) * ddz, 2), "t": round(math.sin(m["yaw"]) * ddx + math.cos(m["yaw"]) * ddz, 2),
                              "dy": round(h2[len(h2) // 2] - m["gy"], 2), "yaw": round(math.radians(e.get("yaw_deg", 0)) - m["yaw"], 4)}

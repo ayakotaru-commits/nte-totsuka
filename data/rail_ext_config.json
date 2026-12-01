@@ -168,7 +168,7 @@
         {
           "name": "小田原", "kana": "おだわら", "roman": "Odawara",
           "lat": 35.2562, "lon": 139.1553,
-          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "小田原市", "spread": 11.6, "ward": "",
+          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "小田原市", "spread": 11.6, "edge": 1.85, "ward": "",
           "site": {
             "_doc": "橋上駅舎 (kind: bridge。detail/stationsite.js の buildBridgeSite。大船と同じ作りで、案内の文字・柱・橋脚の位置を設定で変えた)。座標は駅の向き (rot180 = 向きを 180° まわした): s = ホームの中心線の向き (北東が +)、t = 進む向きの左 (北西が +、東口は -t)、原点はホームの中央。位置は国土地理院の建物の輪郭 (橋上駅舎と東口の駅ビル = ラスカの位置) から決めた (航空写真・Mapillary は未確認)。実際のコンコースはホームの中ほどにあるが、階段の作りの都合でホームの中ほどの北東寄りに置く。deck = 改札の階の床がホームの上面より高い m、hall = 広間 [s0, s1, t0, t1]、pstairs = ホームの階段の t (幅 2.6)、gate = 改札の s と、改札機の t の範囲、passage = 東口への通路 [s0, s1, t0 (東の端)]、wstairs = 東口の地上への階段 [上の端の s, t, 幅] (出口の名前は exit)、apron = 階段の下の舗装、clear = 建物・木を除く範囲、blocked = 屋根の柱・ベンチ・駅名標を置かない範囲、columns = 広間の柱、piers = 通路の橋桁の柱 (t)",
             "kind": "bridge", "rot180": true,
@@ -180,6 +180,7 @@
             "wstairs": [22, -74, 2.6],
             "apron": [37, 50, -78, -70],
             "clear": [-46, 62, -90, 42],
+            "clear2": [-176, 150, -42, 30],
             "blocked": [[-43.5, -29, -4.2, 1.6], [-43.5, -29, -0.6, 5.2]],
             "columns": {"s": [-8, 6], "t": [-20, -6, 8, 22]},
             "piers": [-36, -48, -60],
