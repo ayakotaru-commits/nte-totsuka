@@ -1384,17 +1384,23 @@ def main(routes_only=None, region=None):
         # 橋の両端を岸の上へ延ばす (設定 landmarks[].bridge_pad m)。地形の格子 (5 m) が岸の高さと穴 (-REF) の間をなだらかに結ぶため、岸の手前から地面が落ち込み、
         # 橋の端が落ち込みの中に始まって歩いて渡れない (小田原城の濠。#192)。延ばした部分は端の高さのまま
         pad = max([lm_pad for zn_, lm_pad in pad_zones if detail_in(zn_, sub[0][0], sub[0][1])] or [0.0])
-        if pad > 0 and len(sub) >= 2:
-            def ext(a_, b_):
-                el = math.hypot(a_[0] - b_[0], a_[1] - b_[1]) or 1.0
-                return [[a_[0] + (a_[0] - b_[0]) / el * d_, a_[1] + (a_[1] - b_[1]) / el * d_] for d_ in range(int(pad // 2) * 2, 0, -2)]
-            sub = ext(sub[0], sub[1]) + sub + ext(sub[-1], sub[-2])[::-1]
         tot = sum(math.hypot(q[0] - p_[0], q[1] - p_[1]) for p_, q in zip(sub, sub[1:])) or 1.0
         run, out = 0.0, []
         for k, q in enumerate(sub):
             if k:
                 run += math.hypot(q[0] - sub[k - 1][0], q[1] - sub[k - 1][1])
             out.append([round(q[0], 1), round(q[1], 1), round(g0 + (g1 - g0) * run / tot + 0.1, 2)])
+        if pad > 0 and len(sub) >= 2:
+            def ext(a_, b_, g_):   # 端の先へ 2 m おきに pad m まで。高さは、そこの地面 (穴なら端の高さ) を端の高さ ± 0.3 m の中に収めたもの
+                el = math.hypot(a_[0] - b_[0], a_[1] - b_[1]) or 1.0
+                o_ = []
+                for d_ in range(2, int(pad // 2) * 2 + 1, 2):
+                    x_, z_ = a_[0] + (a_[0] - b_[0]) / el * d_, a_[1] + (a_[1] - b_[1]) / el * d_
+                    h_ = dem(x_, z_)
+                    h_ = g_ if h_ is None or h_ < -REF + 1.0 else max(g_ - 0.3, min(g_ + 0.3, h_))
+                    o_.append([round(x_, 1), round(z_, 1), round(h_ + 0.1, 2)])
+                return o_
+            out = ext(sub[0], sub[1], g0)[::-1] + out + ext(sub[-1], sub[-2], g1)
         return [round(w, 1)] + out
 
     for rd in roads if zones_b else []:
