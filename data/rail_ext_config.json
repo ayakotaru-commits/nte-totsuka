@@ -116,6 +116,54 @@
           "lat": 35.338852, "lon": 139.486897,
           "lines": ["tokaido"], "platform": "island", "length": 310, "city": "藤沢市", "ward": "",
           "_doc": "東海道線 3・4 番線 (島式。Wikipedia: 旅客線上と貨物線上に 1 面 2 線ずつ。3・4 番線が旅客線)。位置は --find の「駅部分 (JR)」(301 m) の中央。ランドマーク (江の島シーキャンドル) の乗り換え駅"
+        },
+        {
+          "name": "辻堂", "kana": "つじどう", "roman": "Tsujido",
+          "lat": 35.336859, "lon": 139.446095,
+          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "藤沢市", "ward": "",
+          "_doc": "島式 1 面 2 線 (旅客線上のみ。複々線の貨物線側にホームなし)。位置は --find の「駅部分 (JR)」(373 m) の中央。橋上駅舎"
+        },
+        {
+          "name": "茅ヶ崎", "kana": "ちがさき", "roman": "Chigasaki",
+          "lat": 35.330277, "lon": 139.406979,
+          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "茅ヶ崎市", "ward": "",
+          "_doc": "島式 3 面 6 線 (相模線と共用)。位置は --find の「駅部分 (JR)」(268 m)。仮置き。ホームは断面で決める"
+        },
+        {
+          "name": "平塚", "kana": "ひらつか", "roman": "Hiratsuka",
+          "lat": 35.32759, "lon": 139.348581,
+          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "平塚市", "ward": "",
+          "_doc": "島式 2 面 4 線。位置は --find の「駅部分 (JR)」(263 m)。仮置き。ホームは断面で決める"
+        },
+        {
+          "name": "大磯", "kana": "おおいそ", "roman": "Oiso",
+          "lat": 35.311201, "lon": 139.313093,
+          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "大磯町", "ward": "",
+          "_doc": "島式 1 面 2 線。位置は --find の「駅部分 (JR)」(316 m)"
+        },
+        {
+          "name": "二宮", "kana": "にのみや", "roman": "Ninomiya",
+          "lat": 35.2987, "lon": 139.2572,
+          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "二宮町", "ward": "",
+          "_doc": "島式 1 面 2 線。位置は --find の「駅部分 (JR)」の 3 区間の中ほど。仮置き"
+        },
+        {
+          "name": "国府津", "kana": "こうづ", "roman": "Kozu",
+          "lat": 35.281325, "lon": 139.214542,
+          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "小田原市", "ward": "",
+          "_doc": "単式 1 面 1 線 + 島式 2 面 4 線 (御殿場線と分かれる)。位置は --find の「駅部分 (JR)」(277 m)。仮置き。ホームは断面で決める"
+        },
+        {
+          "name": "鴨宮", "kana": "かものみや", "roman": "Kamonomiya",
+          "lat": 35.2757, "lon": 139.1798,
+          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "小田原市", "ward": "",
+          "_doc": "島式 1 面 2 線。位置は --find の「駅部分 (JR)」の 3 区間の中ほど。仮置き。橋上駅舎"
+        },
+        {
+          "name": "小田原", "kana": "おだわら", "roman": "Odawara",
+          "lat": 35.2562, "lon": 139.1553,
+          "lines": ["tokaido"], "platform": "island", "length": 300, "city": "小田原市", "ward": "",
+          "_doc": "JR は島式 2 面 4 線 (東海道線・新幹線・小田急・箱根登山・大雄山線と同じ駅)。位置は --find の「駅部分 (JR)」2 区間の中ほど。仮置き。ランドマーク (小田原城) の最寄り駅。ここで止まり"
         }
       ],
       "line_end": { "yokosuka": "大船" }
