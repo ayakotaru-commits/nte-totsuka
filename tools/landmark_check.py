@@ -7,6 +7,8 @@
   python tools/landmark_check.py step4 --station 大船 --landmark 大船観音   (全部。長い)
   python tools/landmark_check.py crowd traffic warp           (個別。名前は下の一覧)
   python tools/landmark_check.py map --diff <基準フォルダ>       (public/data/rail_ext と基準の違うファイルも出す)
+  python tools/landmark_check.py overlay --landmark 小田原城 --ref 35.2510,139.1534 --ref 35.2511,139.1535   (工程 0: 座標を航空写真・標準地図に重ねた画像。--ref = 独立した出典 2 つ以上)
+  python tools/landmark_check.py geo --landmark 小田原城      (工程 2 の最後・工程 4: 軌道・行き止まり・門・勾配・土台の浮きの数値検査。--config で別の設定も)
   python tools/landmark_check.py --list                       (名前と、まとめの一覧)
 
 出力は 1 件 1 行 (OK/NG の数・時間) と、NG の行 (最大 8 行) だけ。全部の出力は tools/dev/.cache/landmark_check/<名前>.log に残る。
@@ -37,6 +39,17 @@ def _warp(a):
     return c + (["--name", a.landmark] if a.landmark else [])
 
 
+def _geo(mode):
+    def f(a):
+        if not a.landmark:
+            return None
+        c = ["python", "tools/landmark_geo.py", mode, "--landmark", a.landmark]
+        for r in a.ref or []:
+            c += ["--ref", r]
+        return c + (["--config", a.config] if a.config else [])
+    return f
+
+
 def _ride(a):
     if not a.station:
         return None
@@ -54,6 +67,8 @@ def _site(script):
 CHECKS = {
     "crowd": (False, "歩く人の動き (地図の中。32 項目)", _node("crowdcheck.mjs")),
     "traffic": (False, "走る車の動き (地図の中。31 項目)", _node("trafficcheck.mjs")),
+    "overlay": (False, "座標の独立照合 (航空写真・標準地図に重ねた画像。--landmark・--ref 2 つ以上)。工程 0 の必須", _geo("overlay")),
+    "geo": (False, "位置の異常 (軌道・行き止まり・門・勾配・土台の浮き。--landmark。--config で別の設定)。工程 2 の最後・工程 4 の必須", _geo("geo")),
     "warp": (True, "印とワープ (--landmark で 1 つに絞る)", _warp),
     "ride": (True, "電車に乗る・降りる (--station 必須・--line)。ridecheck --quick", _ride),
     "site": (True, "駅の出口 (--station)。sitecheck", _site("sitecheck.js")),
@@ -64,8 +79,9 @@ CHECKS = {
 GROUPS = {
     "map": ["crowd", "traffic"],
     "step1": ["ride", "site"],
-    "step2": ["crowd", "traffic", "warp"],
-    "step4": ["crowd", "traffic", "warp", "ride"],
+    "step0": ["overlay"],
+    "step2": ["geo", "crowd", "traffic", "warp"],
+    "step4": ["geo", "crowd", "traffic", "warp", "ride"],
 }
 RESULT = re.compile(r"^(OK|NG)\b")
 
@@ -84,7 +100,8 @@ def run(name, cmd, timeout):
     lines = out.splitlines()
     ok = sum(1 for l in lines if l.startswith("OK"))
     ng_lines = [l for l in lines if l.startswith("NG")]
-    return {"name": name, "code": code, "ok": ok, "ng": len(ng_lines), "ng_lines": ng_lines, "sec": time.time() - t0, "log": log}
+    notes = [l for l in lines if l.startswith(("注意", "-- "))]
+    return {"notes": notes, "name": name, "code": code, "ok": ok, "ng": len(ng_lines), "ng_lines": ng_lines, "sec": time.time() - t0, "log": log}
 
 
 def diff_dir(base, cur):
@@ -106,6 +123,8 @@ def main():
     ap.add_argument("--landmark")
     ap.add_argument("--station")
     ap.add_argument("--line")
+    ap.add_argument("--ref", action="append", help="overlay: 独立した出典の座標 緯度,経度 (出典ごとに 1 つ。2 つ以上)")
+    ap.add_argument("--config", help="geo・overlay: 別の設定 (例: git show 25d78a6:data/rail_ext_config.json の保存先)")
     ap.add_argument("--diff", help="基準の public/data/rail_ext (変更前に cp -r で控えたフォルダ)")
     ap.add_argument("--timeout", type=int, default=3600, help="1 件あたりの秒 (既定 3600)")
     ap.add_argument("--stop", action="store_true", help="最初の失敗で止める")
@@ -144,7 +163,7 @@ def main():
         status = "OK" if good else "NG"
         why = "" if good else (f"  終了コード {r['code']}" if r["code"] else "") + ("  (OK の行が 1 つも無い)" if r["ok"] == 0 and r["code"] == 0 else "")
         print(f"{status} {k:10s} {r['ok']} OK / {r['ng']} NG  {r['sec']:.0f} 秒{why}")
-        for l in r["ng_lines"][:8]:
+        for l in r["ng_lines"][:8] + r["notes"][:6]:
             print("     ", l[:150])
         if not good:
             print(f"      全文: {r['log'].relative_to(ROOT)}")
