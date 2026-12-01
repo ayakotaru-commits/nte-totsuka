@@ -45,6 +45,17 @@ const VIEWS_ENOSHIMA = [
   { name: 'e7_photo_b', eye: [3, 33, 38], lookAt: [0, 44, 0] },        // 写真 b・c の構図 (上部のアップ)
 ];
 
+// 小田原城 (天守の中心の地面が原点。+t = 正面 = 駅の方 = 北東。門・橋は t 100〜232 の道沿い)
+const VIEWS_ODAWARA = [
+  { name: 'o1_front', eye: [6, 8, 62], lookAt: [0, 16, 0] },
+  { name: 'o2_top', eye: [14, 24, 36], lookAt: [0, 22, 0] },
+  { name: 'o3_side', eye: [-50, 12, 14], lookAt: [0, 16, 0] },
+  { name: 'o4_aerial', eye: [30, 70, 80], lookAt: [0, 8, 30] },
+  { name: 'o5_toki', eye: [39, 4, 125], lookAt: [39, 4, 100] },
+  { name: 'o6_bridge', eye: [45, 3, 200], lookAt: [45, 1, 160] },
+  { name: 'o7_warp', at: [0, 17], look: [0, -1], pitch: 0.2, dist: 16 },
+];
+
 (async () => {
   const args = process.argv.slice(2);
   const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : (args.splice(i, 2)[1] || true); };
@@ -89,7 +100,7 @@ const VIEWS_ENOSHIMA = [
   await page.evaluate(() => { window.__trains.hold = Date.now() / 1000; });
   const frames = (n) => page.evaluate((n) => new Promise((r) => { let k = 0; const fn = () => (++k >= n ? r() : requestAnimationFrame(fn)); requestAnimationFrame(fn); }), n);
   const extIdle = async () => { for (let k = 0; k < 200; k++) { await frames(2); if (await page.evaluate(() => !window.__railext || window.__railext.stats.idle)) return; } console.log('区間の読み込みが終わらない'); };
-  for (const v of (lm.look === 'budokan' ? VIEWS_BUDOKAN : lm.look === 'enoshima_sea_candle' ? VIEWS_ENOSHIMA : VIEWS)) {
+  for (const v of (lm.look === 'budokan' ? VIEWS_BUDOKAN : lm.look === 'enoshima_sea_candle' ? VIEWS_ENOSHIMA : lm.look === 'odawara_castle' ? VIEWS_ODAWARA : VIEWS)) {
     if (only && !only.split(',').includes(v.name)) continue;
     if (v.eye) {   // カメラを直接置く (塔の座標 [s, 地面からの高さ, t])
       const [ex, ez] = XZ(v.eye[0], v.eye[2]), [lx0, lz0] = XZ(v.lookAt[0], v.lookAt[2]);
