@@ -67,7 +67,6 @@ const VIEWS_ODAWARA = [
   const night = args.includes('--night'); if (night) args.splice(args.indexOf('--night'), 1);
   const lmName = flag('--name') || '大船観音';
   const only = flag('--only');
-  const extraQ = flag('--q') || '';   // URL に付け足す (例: --q '&clay')
   const window_cam_restore = true;
   const [out] = args;
   if (!out) { console.error('usage: node tools/dev/siteshot.js <出力フォルダ> [--name 大船観音] [--only 名前,..] [--night]'); process.exit(1); }
@@ -99,7 +98,7 @@ const VIEWS_ODAWARA = [
   });
   page.on('pageerror', e => console.log('ERR', e.message));
   page.on('console', m => { if (/rror/.test(m.text())) console.log('LOG', m.text()); });
-  await page.goto(base + '/?shot' + (night ? '&t=2' : '') + extraQ, { timeout: 300000 });
+  await page.goto(base + '/?shot' + (night ? '&t=2' : ''), { timeout: 300000 });
   await page.waitForFunction(() => window.__g && window.__ride, null, { timeout: 300000 });
   await page.addStyleTag({ content: '#help{display:none!important}' });
   await page.evaluate(() => { window.__trains.hold = Date.now() / 1000; });

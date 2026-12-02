@@ -7,8 +7,6 @@ import { canvasTexture } from './util.js';
 import { budokan } from './budokan.js';
 import { enoshimaSeaCandle } from './enoshima.js';
 import { odawaraCastle } from './odawara.js';
-import { CLAY } from '../city.js';
-import { clayify } from './clay.js';
 
 // ---------- 輪郭の積み重ねで作る曲面 (楕円の輪を重ねる。折り目は半径の波) ----------
 // rings: [{ y, hw (左右の半径), hd (前後の半径), cz (中心の前後のずれ) }]、fold: 折り目の強さ・数、color: 色 (関数 (y, 向き) → THREE.Color も可)
@@ -241,6 +239,5 @@ export function buildLandmarks(list, world) {
     g.rotation.y = lm.yaw;
     group.add(g);
   }
-  if (CLAY) clayify(group); // 粘土風 (?clay): 材質をほかの建物に寄せる (detail/clay.js)
   return group;
 }
