@@ -6,15 +6,16 @@ import * as THREE from 'three';
 import { H, coverAt, hasCover } from './terrain.js';
 import { LOW_MEM } from './lowmem.js';
 
-const R = LOW_MEM ? 20 : 30;            // 草を生やす範囲 (m)
-const PER_M2 = LOW_MEM ? 2 : 4;       // 1 m² あたりの房の数 (草地)
-const MAX = LOW_MEM ? 6000 : 22000;
+const R = LOW_MEM ? 32 : 45;            // 草を生やす範囲 (m)
+const PER_M2 = LOW_MEM ? 4 : 5;         // 1 m² あたりの房の数 (草地。近い所の数。遠いほど間引く)
+const MAX = LOW_MEM ? 16000 : 30000;
+const THIN = 0.6;                       // 遠い草の間引き: 房ごとに「ここまで」の距離が R の (1 - THIN〜1) 倍に散る。近くは間引かない
 const REBUILD = 8;                      // 並べ直す距離 (m)
 
 // 房の形: 細長い葉を根元から放射状に何枚も出し、先ほど外へ垂れさせる (柔らかい草の房)。高さ 1。根元は暗く先は明るい
 function tuftGeometry() {
   const pos = [], col = [], nor = [], tip = [], idx = [];
-  const blades = LOW_MEM ? 6 : 12, segs = 2;
+  const blades = LOW_MEM ? 8 : 12, segs = 2;
   const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   for (let b = 0; b < blades; b++) {
     const a = (b / blades) * Math.PI * 2 + rnd(b) * 0.7, dx = Math.cos(a), dz = Math.sin(a), base = pos.length / 3;
@@ -63,11 +64,11 @@ export class Grass {
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>
-          attribute float tip; uniform float uTime, uR; uniform vec2 uCenter;`)
+          attribute float tip, aCut; uniform float uTime; uniform vec2 uCenter;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vec3 ip = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
           float fd = length(ip.xz - uCenter);
-          transformed.y *= 1.0 - smoothstep(uR * 0.72, uR, fd);
+          transformed.y *= 1.0 - smoothstep(aCut - 3.0, aCut, fd);   // 房ごとの「ここまで」の手前で背が低くなって消える (遠くで 1 本ずつ消えるので、境目が見えない)
           // 風: 東寄りの風が波 (突風) になって草原を渡る。倒れる向きは世界の向きで決め、房の向き・大きさを逆に掛けて局所の動きにする
           vec2 wd = normalize(vec2(1.0, 0.45));
           float along = dot(ip.xz, wd);
@@ -78,7 +79,11 @@ export class Grass {
           vec3 wdis = vec3(wd.x * bend + flutter * tip, -0.25 * bend * tip, wd.y * bend + flutter * tip * 0.6);
           transformed += inverse(mat3(instanceMatrix)) * wdis;`);
     };
-    this.mesh = new THREE.InstancedMesh(tuftGeometry(), mat, MAX);
+    const geo = tuftGeometry();
+    this.cut = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1);
+    this.cut.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aCut', this.cut);
+    this.mesh = new THREE.InstancedMesh(geo, mat, MAX);
     this.mesh.name = 'grass';
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = false;
@@ -105,13 +110,22 @@ export class Grass {
     const { mesh, world, _m, _q, _p, _s, _c, _up } = this;
     const reach = R + REBUILD + 1, n = Math.max(1, Math.round(PER_M2));
     const x0 = Math.floor(px - reach), x1 = Math.ceil(px + reach), z0 = Math.floor(pz - reach), z1 = Math.ceil(pz + reach);
-    let k = 0;
-    for (let gz = z0; gz < z1 && k < MAX; gz++) for (let gx = x0; gx < x1 && k < MAX; gx++) {
-      if (hash(gx, gz, 0) > 1) continue;
-      for (let m = 0; m < n && k < MAX; m++) {
+    // 近い順に並べる (上限に当たっても、切れるのは遠い所。列の順に並べると片側の草が丸ごと無くなる)
+    const cand = [];
+    for (let gz = z0; gz < z1; gz++) for (let gx = x0; gx < x1; gx++) {
+      for (let m = 0; m < n; m++) {
         const x = gx + hash(gx, gz, 1 + m * 4), z = gz + hash(gx, gz, 2 + m * 4);
         const d = Math.hypot(x - px, z - pz);
-        if (d > reach) continue;
+        const cut = R * (1 - THIN * hash(gx, gz, 9 + m * 4));      // この房が消える距離
+        if (d > cut + REBUILD) continue;
+        cand.push({ gx, gz, m, x, z, d, cut });
+      }
+    }
+    cand.sort((a, b) => a.d - b.d);
+    let k = 0;
+    for (const { gx, gz, m, x, z, cut } of cand) {
+      if (k >= MAX) break;
+      {
         const cov = coverAt(x, z);
         if (cov !== 'grass' && cov !== 'woodfloor') continue;
         // 木の下は疎に (葉の影で草は薄い)
@@ -128,10 +142,12 @@ export class Grass {
         const v = hash(gx, gz, 7 + m * 4);                         // 色: 地面の草色を中心に黄緑〜濃い緑
         _c.setRGB(0.15 + v * 0.10, 0.30 + v * 0.13, 0.11 + v * 0.05);
         mesh.setColorAt(k, _c);
+        this.cut.array[k] = cut;
         k++;
       }
     }
     mesh.count = k;
+    this.cut.needsUpdate = true;
     mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
   }
 }
