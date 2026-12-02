@@ -4,6 +4,7 @@ import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { buildCity } from './city.js';
 import { updateTreeLayers } from './trees.js';
+import { Grass } from './grass.js';
 import { World } from './world.js';
 import { Player } from './player.js';
 import { ThirdPersonCamera } from './camera.js';
@@ -140,6 +141,7 @@ async function main() {
   const t0 = performance.now();
   const built = buildCity(shown, world, props);
   scene.add(built.group);
+  const grass = QS.has('nograss') ? null : new Grass(scene, world);   // 草地の草 (grass.js。近くだけ生やす。見比べ用に ?nograss で無し)
   if (new URLSearchParams(location.search).has('perf')) { // 計測用: 街の生成時間と三角形の数
     let tris = 0; const per = {};
     built.group.traverse((o) => { if (o.geometry) { const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; tris += n; per[o.name || o.type] = (per[o.name || o.type] || 0) + n; } });
@@ -497,6 +499,7 @@ async function main() {
       if (liveHud.hidden === show) liveHud.hidden = !show;
       if (show) { const txt = `♪ ${la.song.title}　${la.song.credit}`; if (liveHud.textContent !== txt) liveHud.textContent = txt; }
     }
+    grass?.update(player.pos.x, player.pos.z, clock.elapsedTime);   // 草地の草 (カメラでなくキャラの足元の周り)
     updateTreeLayers(camera);   // 近い木だけ葉の板の形 (trees.js。街・パーク・駅前・庭の全部)
     if (!Q.has('nocrowd') && !gameOn() && !photo.active) crowd.update(dt, camera, player.pos.x, player.pos.z, tod.name, clock.elapsedTime, parkWant);
     if (!Q.has('notraffic') && !gameOn() && !photo.active) traffic.update(dt, camera, player.pos.x, player.pos.z, tod.name, clock.elapsedTime, tod.cur.win);
