@@ -13,6 +13,13 @@ export function hasTerrain() { return !!T; }
 let C = null;
 export function setCover(data) { C = data && T && data.nx === T.nx && data.nz === T.nz ? data : null; }
 export function hasCover() { return !!C; }
+// 地面の種類 (cover.json の classes の名前) を位置から引く。無ければ null
+export function coverAt(x, z) {
+  if (!C) return null;
+  const i = Math.round((x - C.minX) / C.step), j = Math.round((z - C.minZ) / C.step);
+  if (i < 0 || j < 0 || i >= C.nx || j >= C.nz) return null;
+  return C.classes[C.c.charCodeAt(j * C.nx + i) - 48] || null;
+}
 // 種類ごとの色 (cover.json の classes の名前)。none は元の地面の色
 const COVER_COLOR = { grass: '#8aa364', paved: '#6e6f73', soil: '#b39c7a', woodfloor: '#6d8552', light: '#b3b0a8' };
 
