@@ -8,23 +8,27 @@ import { LOW_MEM } from './lowmem.js';
 
 const R = LOW_MEM ? 20 : 30;            // 草を生やす範囲 (m)
 const PER_M2 = LOW_MEM ? 2 : 3;       // 1 m² あたりの房の数 (草地)
-const MAX = LOW_MEM ? 5000 : 16000;
+const MAX = LOW_MEM ? 6000 : 16000;
 const REBUILD = 8;                      // 並べ直す距離 (m)
 
-// 房の形: 先の細い板を 3 枚、60° ずつずらして交差させる。高さ 1。根元は暗く先は明るい (頂点色)
+// 房の形: 細長い葉を根元から放射状に何枚も出し、先ほど外へ垂れさせる (柔らかい草の房)。高さ 1。根元は暗く先は明るい
 function tuftGeometry() {
   const pos = [], col = [], nor = [], tip = [], idx = [];
-  const blades = 5, segs = 3;
+  const blades = LOW_MEM ? 5 : 8, segs = 3;
+  const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   for (let b = 0; b < blades; b++) {
-    const a = (b / blades) * Math.PI + (b % 2) * 0.4, cx = Math.cos(a), cz = Math.sin(a), base = pos.length / 3;
-    const lean = (b % 2 ? 1 : -1) * (0.12 + 0.06 * b), sc = 0.8 + 0.12 * b;   // 先が傾く向きと、板ごとの高さ
+    const a = (b / blades) * Math.PI * 2 + rnd(b) * 0.7, dx = Math.cos(a), dz = Math.sin(a), base = pos.length / 3;
+    const sc = 0.55 + 0.45 * rnd(b + 20);                 // 葉ごとの高さ
+    const lean = 0.12 + 0.4 * rnd(b + 40);                // 先が外へ倒れる量
+    const r0 = 0.03 * rnd(b + 60);                        // 根元の外へのずれ
     for (let s = 0; s <= segs; s++) {
-      const t = s / segs, w = 0.14 * (1 - t * t) + 0.012;       // 板の半幅 (先ほど細い)
+      const t = s / segs, w = 0.032 * (1 - t) + 0.004;    // 葉の半幅 (細く、先は針のように)
+      const out = r0 + lean * t * t;                      // 外への広がり (先ほど大きく曲がる)
       for (const sg of [-1, 1]) {
-        pos.push(cx * w * sg - cz * lean * t * t, t * sc, cz * w * sg + cx * lean * t * t);
-        const k = 0.4 + 0.6 * t;                         // 根元 0.4 → 先 1.0
-        col.push(k, k, k);
-        nor.push(0, 1, 0);                               // 法線は真上 (地面と同じ明るさになじむ)
+        pos.push(dx * out - dz * w * sg, t * sc * (1 - 0.18 * t * lean), dz * out + dx * w * sg);
+        const k = 0.45 + 0.6 * t;                         // 根元 0.45 → 先 1.05
+        col.push(k, k * (0.97 + 0.08 * t), k * (1 - 0.1 * t));
+        nor.push(0, 1, 0);                                // 法線は真上 (地面と同じ明るさになじむ)
         tip.push(t);
       }
     }
@@ -109,13 +113,13 @@ export class Grass {
         let ok = true;
         for (const [dx, dz] of [[1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]]) { const c2 = coverAt(x + dx, z + dz); if (c2 !== 'grass' && c2 !== 'woodfloor') { ok = false; break; } }
         if (!ok || world.insideAny(x, z)) continue;
-        const h = 0.3 + hash(gx, gz, 4 + m * 4) * 0.4;            // 高さ 0.3〜0.7 m
-        const w = 0.9 + hash(gx, gz, 5 + m * 4) * 0.7;            // 房の広がり
+        const h = 0.5 + hash(gx, gz, 4 + m * 4) * 0.5;            // 高さ 0.5〜1.0 m
+        const w = 1.0 + hash(gx, gz, 5 + m * 4) * 0.6;            // 房の広がり
         _q.setFromAxisAngle(_up, hash(gx, gz, 6 + m * 4) * Math.PI * 2);
         _p.set(x, H(x, z) - 0.02, z); _s.set(w, h, w);
         _m.compose(_p, _q, _s); mesh.setMatrixAt(k, _m);
         const v = hash(gx, gz, 7 + m * 4);                         // 色: 地面の草色を中心に黄緑〜濃い緑
-        _c.setRGB(0.22 + v * 0.12, 0.38 + v * 0.14, 0.14 + v * 0.05);
+        _c.setRGB(0.15 + v * 0.10, 0.30 + v * 0.13, 0.11 + v * 0.05);
         mesh.setColorAt(k, _c);
         k++;
       }
