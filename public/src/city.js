@@ -813,7 +813,7 @@ export function buildBuildings(buildings, looks = {}, platforms = []) {
     wallGB.mat = pickWallMat(style, isHouse, isEuro, b.h, wc, mr);
     const U = F.bay * TILE, V = F.floor * TILE;
 
-    const look = b.look && looks[b.look];
+    const look = !CLAY && b.look && looks[b.look]; // 粘土風 (?clay) では専用の外壁を使わず、ほかの建物と同じ壁の作りにする
     if (look) {
       const gb = lookGB[b.look] || (lookGB[b.look] = new GB());
       addLookWalls(gb, b, look, y0, y1);
