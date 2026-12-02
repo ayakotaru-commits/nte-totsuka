@@ -462,3 +462,10 @@ body.touch #fg-ask .tbtn b { display: none; }
 #fg-pad .fg-act [data-k="lk"] { left: 0; top: 66px; } #fg-pad .fg-act [data-k="hk"] { left: 62px; top: 66px; } #fg-pad .fg-act [data-k="sho"] { left: 124px; top: 66px; width: 100px; border-radius: 28px; background: rgba(200,16,46,.6); }
 body.touch .fg-keys { font-size: 12px; }
 @media (max-height: 520px) { .fg-card { padding: 10px 16px; } .fg-head { font-size: 20px; } .fg-keys { display: none; } .fg-btns { margin-top: 8px; } .fg-btn { height: 38px; } .fg-ladder li { padding: 3px 10px; } }
+
+/* ゆるキャラ「トツカ丸」の名前の札と吹き出し (public/src/mascot.js) */
+.mascot-say { color: #fff; text-shadow: 0 1px 3px #000; font-size: 12px; text-align: center; pointer-events: none; white-space: nowrap; }
+.mascot-say b { font-weight: 600; }
+.mascot-say span { display: none; }
+.mascot-say.talk b { display: none; }
+.mascot-say.talk span { display: block; max-width: 220px; white-space: normal; padding: 8px 12px; border-radius: 14px; background: #fffdf4; color: #2c3a30; text-shadow: none; font-size: 13px; line-height: 1.5; box-shadow: 0 2px 8px rgba(0,0,0,.35); }

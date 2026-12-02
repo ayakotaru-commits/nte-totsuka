@@ -47,6 +47,7 @@ import { useMocap } from './attack.js';
 import { loadMotion } from './motion.js';
 import { preloadVRM } from './character.js';
 import { Swarm, SITE as SWARM_SITE } from './swarm/event.js';
+import { Mascot } from './mascot.js';
 import { Rhythm, SITE as RHYTHM_SITE } from './rhythm/event.js';
 import { Arcade, SITE as ARCADE_SITE } from './arcade/event.js';
 import { Fight } from './fight/event.js';
@@ -247,6 +248,11 @@ async function main() {
     : Math.hypot(spawn.x - st.x, spawn.z - st.z) > 0.5 ? Math.atan2(spawn.x - st.x, spawn.z - st.z) : Math.PI / 2;
   const respawn = () => { ride?.cancel(); parkRide?.cancel(); player.teleport(spawn.x, spawn.z); player.facing = spawnFacing; cam.yaw = spawnFacing + Math.PI; cam.update(0, player.pos, true); };
   respawn();
+  // ゆるキャラ「トツカ丸」: スタート地点の前 6 m に立つ (近づくと手を振って話す。?nomascot で無効)
+  const mascot = (Q.has('nomascot') || (Q.has('shot') && !Q.has('mascot'))) ? null : (() => {
+    const q = findFree(world, spawn.x + Math.sin(spawnFacing) * 6, spawn.z + Math.cos(spawnFacing) * 6);
+    return new Mascot({ scene, world, player, at: [q.x, q.z], face: [spawn.x, spawn.z] });
+  })();
   // 修正ツールで保存した後の再読み込み: 位置と視点、修正モードを復元
   const restore = Editor.takeRestore();
   if (restore) {
@@ -448,6 +454,7 @@ async function main() {
       const n = Math.ceil(dt / (1 / 30) - 1e-6) || 1;
       const inp = (gameOn() || menu.open || photo.active) ? NOIN : input; // ゲームセンターのゲーム画面の間は、キャラ・扉・ほかのイベントに入力を渡さない
       doors.update(dt, player, inp);     // 扉の開け閉め (F)。押した瞬間を player より先に見る
+      mascot?.update(dt);                // ゆるキャラ
       swarm.update(dt, inp);             // イベント (受けるか聞く表示の Y / N も、押した瞬間を player より先に見る)
       rhythm.update(dt, inp);            // イベント「お札まき」(同上。曲の間のカメラもここで決めるので、cam.update の後でもう一度)
       arcade.update(dt, input);          // イベント「ゲームセンター リズムステージ」(同上)

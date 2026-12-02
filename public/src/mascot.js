@@ -1,0 +1,111 @@
+// ゆるキャラ「トツカ丸」(戸塚駅の前に立つ着ぐるみ。オリジナル)。主人公と同じ組み立て式の人型 (character.js の makeCharacter) の
+// 頭を、大きな丸い着ぐるみの頭に取り替え、胸に駅の時計をつけた。旅人の三度笠 (旧東海道の戸塚宿が由来) をかぶっている。
+// プレイヤーが近づくと、こちらを向いて手を振り、ひとこと話す。
+import * as THREE from 'three';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { makeCharacter } from './character.js';
+import { H } from './terrain.js';
+
+export const MASCOT_NAME = 'トツカ丸';
+const NEAR = 7;        // この距離 (m) に入ると、こちらを向いて手を振る
+const LINES = [
+  'こんにちは！ ぼく、トツカ丸。戸塚の駅前でみんなを待ってるよ',
+  '笠は旧東海道の旅人のしるし。戸塚は江戸から数えて 5 番目の宿場町なんだ',
+  '胸の時計は駅の時計がモデル。待ち合わせはここでね！',
+  '八坂神社の「お札まき」は、ちょっと変わったお祭りなんだよ',
+  '大船観音も小田原城も、電車に乗れば行けるよ。いってらっしゃい！',
+];
+
+function clockTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fffdf4'; g.beginPath(); g.arc(128, 128, 122, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#2c4a3a'; g.lineWidth = 12; g.stroke();
+  g.fillStyle = '#2c4a3a';
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.beginPath(); g.arc(128 + Math.sin(a) * 100, 128 - Math.cos(a) * 100, i % 3 ? 5 : 9, 0, Math.PI * 2); g.fill(); }
+  g.lineCap = 'round'; g.strokeStyle = '#2c4a3a';
+  g.lineWidth = 12; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + 52, 128 - 30); g.stroke();   // 短針
+  g.lineWidth = 8; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 - 8, 128 - 84); g.stroke();      // 長針
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+export class Mascot {
+  // at: [x, z]、face: 向く点 [x, z] (既定は +z)。world は groundAt を持つ地形
+  constructor({ scene, world, player, at, face }) {
+    this.player = player; this.world = world;
+    this.model = makeCharacter({ vrm: false, colors: { jacket: '#2f8f5b', accent: '#e8584c', hair: '#c9a063' } });
+    this.root = this.model.root;
+    this.x = at[0]; this.z = at[1];
+    this.homeYaw = face ? Math.atan2(face[0] - at[0], face[1] - at[1]) : 0;
+    this.yaw = this.homeYaw;
+    this.t = 0; this.say = 0; this.lineNo = 0; this.near = false; this.cool = 0;
+    this._dress();
+    this.root.position.set(this.x, this.ground(), this.z);
+    this.root.rotation.y = this.yaw;
+    scene.add(this.root);
+    // 名前の札 (話しているときは吹き出しになる)
+    const el = document.createElement('div'); el.className = 'mascot-say';
+    el.innerHTML = '<b></b><span></span>'; el.firstChild.textContent = MASCOT_NAME;
+    this.el = el; this.sayEl = el.lastChild;
+    this.label = new CSS2DObject(el); this.label.position.set(0, 2.75, 0);
+    this.root.add(this.label);
+  }
+
+  ground() { return this.world.groundAt(this.x, this.z, H(this.x, this.z)); }
+
+  // 頭を着ぐるみの頭に取り替え、胸に時計をつける
+  _dress() {
+    const head = this.model.bones.head, chest = this.model.bones.chest;
+    for (const c of head.children) c.visible = false;          // もとの顔・髪・ポニーテールを隠す
+    const toon = (c, e = 0.25) => new THREE.MeshToonMaterial({ color: c, emissive: new THREE.Color(c).multiplyScalar(e) });
+    const outline = new THREE.MeshBasicMaterial({ color: '#2a2018', side: THREE.BackSide });
+    const hg = new THREE.Group(); hg.scale.setScalar(1.3); head.add(hg);   // 頭ぜんたいをさらに大きく (ゆるキャラらしく 頭でっかち)
+    const add = (geo, mat, pos, scale, line = true) => {
+      const m = new THREE.Mesh(geo, mat); m.position.set(...pos); if (scale) m.scale.set(...scale); m.castShadow = true;
+      if (line) { const o = new THREE.Mesh(geo, outline); o.scale.setScalar(1.025); m.add(o); }
+      hg.add(m); return m;
+    };
+    const HC = 0.27;                                            // 頭の中心の高さ (首から)
+    const R = 0.27;                                             // 頭の半径 (もとの 2.4 倍)
+    add(new THREE.SphereGeometry(R, 28, 20), toon('#fff6e2', 0.85), [0, HC, 0], [1.04, 1, 0.98]);   // 顔 (クリーム色)
+    add(new THREE.ConeGeometry(0.4, 0.17, 28, 1, true), toon('#d6a85a', 0.18), [0, HC + R * 0.86, 0], undefined, false).material.side = THREE.DoubleSide;   // 三度笠
+    add(new THREE.CylinderGeometry(0.075, 0.1, 0.05, 20), toon('#c4934a', 0.18), [0, HC + R * 0.97 + 0.07, 0], undefined, false);  // 笠のてっぺん
+    for (const s of [-1, 1]) {
+      add(new THREE.SphereGeometry(0.052, 16, 12), toon('#241c20', 0.1), [0.1 * s, HC + 0.01, R * 0.95], [1, 1.3, 0.5], false);   // 目
+      add(new THREE.SphereGeometry(0.016, 10, 8), toon('#ffffff', 0.6), [0.1 * s + 0.014, HC + 0.045, R * 0.99], [1, 1, 0.5], false); // 目の光
+      add(new THREE.SphereGeometry(0.05, 14, 10), toon('#ff9aa0', 0.3), [0.165 * s, HC - 0.075, R * 0.86], [1.2, 0.8, 0.4], false);   // ほほ
+    }
+    const mouth = add(new THREE.TorusGeometry(0.05, 0.011, 8, 18, Math.PI), toon('#5a2a2a', 0.1), [0, HC - 0.075, R * 0.97], undefined, false);   // にっこり口
+    mouth.rotation.z = Math.PI;
+    // 胸の時計 (前 = +z)
+    const clock = new THREE.Mesh(new THREE.CircleGeometry(0.105, 28), new THREE.MeshBasicMaterial({ map: clockTexture() }));
+    clock.position.set(0, 0.1, 0.113); chest.add(clock);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.012, 8, 28), toon('#e8584c', 0.3)); ring.position.copy(clock.position); chest.add(ring);
+    // 腰の帯 (旅人の袴風にしない。ズボンは濃い茶)
+  }
+
+  update(dt) {
+    this.t += dt;
+    const p = this.player.pos;
+    const d = Math.hypot(p.x - this.x, p.z - this.z);
+    const near = d < NEAR && Math.abs(p.y - this.root.position.y) < 4;
+    if (near && !this.near) { this.say = 4.5; this.lineNo = (this.lineNo + 1) % LINES.length; this.sayEl.textContent = LINES[this.lineNo]; }
+    this.near = near;
+    this.say = Math.max(0, this.say - dt);
+    this.el.classList.toggle('talk', this.say > 0);
+    // 向き: 近づいたらプレイヤーへ、離れたらもとの向きへ
+    const target = near ? Math.atan2(p.x - this.x, p.z - this.z) : this.homeYaw;
+    let dy = target - this.yaw; dy -= Math.round(dy / (Math.PI * 2)) * Math.PI * 2;
+    this.yaw += dy * Math.min(1, dt * 5);
+    this.root.rotation.y = this.yaw;
+    this.model.update(dt, 0, true, 0);
+    // 手を振る (近いとき) / 体をゆらす
+    const b = this.model.bones, w = near ? 1 : 0;
+    this.wave = (this.wave || 0) + (w - (this.wave || 0)) * Math.min(1, dt * 6);
+    b.shR.rotation.set(0, 0, -(0.05 + this.wave * (2.55 + Math.sin(this.t * 9) * 0.18)));
+    b.elR.rotation.set(0, 0, 0);
+    b.head.rotation.z = Math.sin(this.t * 1.6) * 0.05 + this.wave * Math.sin(this.t * 3.2) * 0.07;
+    b.head.rotation.x = this.wave * 0.06;
+  }
+}

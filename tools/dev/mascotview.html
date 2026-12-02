@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- ゆるキャラ「トツカ丸」だけを確認するページ (街を読み込まない)。tools/dev/charshot.js --page mascotview --novrm <出力> "near=0" "near=1" で撮る。
+  near=0: 遠く (立っている) / near=1: プレイヤーが近い (手を振る)。4 分割: 正面 / 真横 / 斜め後ろ / 顔のアップ -->
+<html lang="ja"><head><meta charset="utf-8"><title>mascotview</title>
+<style>html, body { margin: 0; overflow: hidden; background: #8fa3b8; }</style>
+<script type="importmap">{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.3.3/lib/three-vrm.module.min.js" } }</script>
+</head><body><script type="module">
+import * as THREE from 'three';
+import { Mascot } from '../../public/src/mascot.js';
+const qs = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#8fa3b8');
+scene.add(new THREE.HemisphereLight('#e3edff', '#a39a88', 1));
+const sun = new THREE.DirectionalLight('#ffffff', 3); sun.position.set(2, 5, 3); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshLambertMaterial({ color: '#5a5d63' }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const near = qs.get('near') === '1';
+const player = { pos: new THREE.Vector3(0, 0, near ? 3 : 30) };
+const world = { groundAt: () => 0 };
+const m = new Mascot({ scene, world, player, at: [0, 0], face: [0, 30] });
+for (let i = 0; i < 90; i++) m.update(1 / 30);
+const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 50);
+const views = [[0, 5.2, 1.1], [Math.PI / 2, 5.2, 1.1], [Math.PI * 0.78, 5.2, 1.1], 'face'];
+const w = innerWidth / 2, h = innerHeight / 2;
+renderer.setScissorTest(true);
+views.forEach((v, i) => {
+  const x = (i % 2) * w, y = (1 - Math.floor(i / 2)) * h;
+  renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
+  cam.aspect = w / h; cam.updateProjectionMatrix();
+  if (v === 'face') { cam.position.set(0.5, 1.7, 1.6); cam.lookAt(0, 1.45, 0); }
+  else { cam.position.set(Math.sin(v[0]) * v[1], v[2] + 0.4, Math.cos(v[0]) * v[1]); cam.lookAt(0, v[2], 0); }
+  renderer.render(scene, cam);
+});
+document.title = 'done';
+</script></body></html>
