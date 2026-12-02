@@ -68,9 +68,15 @@ export class Grass {
           vec3 ip = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
           float fd = length(ip.xz - uCenter);
           transformed.y *= 1.0 - smoothstep(uR * 0.72, uR, fd);
-          float ph = ip.x * 0.7 + ip.z * 0.9;
-          transformed.x += (sin(uTime * 1.6 + ph) * 0.12 + sin(uTime * 3.1 + ph * 1.7) * 0.04) * tip * tip;
-          transformed.z += sin(uTime * 1.3 + ph * 1.3) * 0.08 * tip * tip;`);
+          // 風: 東寄りの風が波 (突風) になって草原を渡る。倒れる向きは世界の向きで決め、房の向き・大きさを逆に掛けて局所の動きにする
+          vec2 wd = normalize(vec2(1.0, 0.45));
+          float along = dot(ip.xz, wd);
+          float gust = 0.5 + 0.5 * sin(along * 0.11 - uTime * 1.5) * (0.6 + 0.4 * sin(along * 0.037 - uTime * 0.5));
+          float ph = ip.x * 1.7 + ip.z * 2.3;
+          float flutter = sin(uTime * 4.0 + ph) * 0.03 + sin(uTime * 6.5 + ph * 1.9) * 0.015;
+          float bend = (0.07 + 0.3 * gust) * tip * tip;                      // 先端の倒れ (m)
+          vec3 wdis = vec3(wd.x * bend + flutter * tip, -0.25 * bend * tip, wd.y * bend + flutter * tip * 0.6);
+          transformed += inverse(mat3(instanceMatrix)) * wdis;`);
     };
     this.mesh = new THREE.InstancedMesh(tuftGeometry(), mat, MAX);
     this.mesh.name = 'grass';
