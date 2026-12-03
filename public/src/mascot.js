@@ -103,6 +103,8 @@ export class Mascot {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.123, 0.013, 8, 28), toon('#e8584c', 0.3)); ring.position.copy(clock.position); spine.add(ring);
     // 短足: 脚を縦に 0.6 倍 (横は 1.3 倍でむっちり)。足が浮かないよう、update() で腰を縮めた分だけ下げる
     for (const th of [this.model.bones.thL, this.model.bones.thR]) th.scale.set(1.3, LEG_S, 1.3);
+    // 腕も短く太く (縦 0.6 倍・横 1.5 倍。肘は曲げないので、ゆがまない)
+    for (const sh of [this.model.bones.shL, this.model.bones.shR]) sh.scale.set(1.5, 0.6, 1.5);
     // 腕は、おなかをよけて外へ出す
     this.model.bones.shL.position.x = 0.3; this.model.bones.shR.position.x = -0.3;
     // 腰の帯 (旅人の袴風にしない。ズボンは濃い茶)
