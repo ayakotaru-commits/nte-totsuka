@@ -1,4 +1,4 @@
-// ゆるキャラ「トツカ丸」(戸塚駅の前に立つ着ぐるみ。オリジナル)。主人公と同じ組み立て式の人型 (character.js の makeCharacter) の
+// ゆるキャラ「トツカ丸」(戸塚駅の前に立つ、笠をかぶったたぬき。オリジナル)。主人公と同じ組み立て式の人型 (character.js の makeCharacter) の
 // 頭を、大きな丸い着ぐるみの頭に取り替え、胸に駅の時計をつけた。旅人の三度笠 (旧東海道の戸塚宿が由来) をかぶっている。
 // プレイヤーが近づくと、こちらを向いて手を振り、ひとこと話す。
 import * as THREE from 'three';
@@ -9,7 +9,7 @@ import { H } from './terrain.js';
 export const MASCOT_NAME = 'トツカ丸';
 const NEAR = 7;        // この距離 (m) に入ると、こちらを向いて手を振る
 const LINES = [
-  'こんにちは！ ぼく、トツカ丸。戸塚の駅前でみんなを待ってるよ',
+  'こんにちは！ ぼく、たぬきのトツカ丸。戸塚の駅前でみんなを待ってるよ',
   '笠は旧東海道の旅人のしるし。戸塚は江戸から数えて 5 番目の宿場町なんだ',
   '胸の時計は駅の時計がモデル。待ち合わせはここでね！',
   '八坂神社の「お札まき」は、ちょっと変わったお祭りなんだよ',
@@ -68,21 +68,32 @@ export class Mascot {
     };
     const HC = 0.27;                                            // 頭の中心の高さ (首から)
     const R = 0.27;                                             // 頭の半径 (もとの 2.4 倍)
-    add(new THREE.SphereGeometry(R, 28, 20), toon('#fff6e2', 0.85), [0, HC, 0], [1.04, 1, 0.98]);   // 顔 (クリーム色)
-    add(new THREE.ConeGeometry(0.4, 0.17, 28, 1, true), toon('#d6a85a', 0.18), [0, HC + R * 0.86, 0], undefined, false).material.side = THREE.DoubleSide;   // 三度笠
+    add(new THREE.SphereGeometry(R, 28, 20), toon('#b58552', 0.7), [0, HC, 0], [1.04, 1, 0.98]);   // 顔 (たぬきの茶色)
+    add(new THREE.ConeGeometry(0.36, 0.17, 28, 1, true), toon('#d6a85a', 0.18), [0, HC + R * 0.86, 0], undefined, false).material.side = THREE.DoubleSide;   // 三度笠
     add(new THREE.CylinderGeometry(0.075, 0.1, 0.05, 20), toon('#c4934a', 0.18), [0, HC + R * 0.97 + 0.07, 0], undefined, false);  // 笠のてっぺん
+    // たぬき: 口まわりのクリーム色・目のまわりの黒い模様・丸い耳・黒い鼻
+    add(new THREE.SphereGeometry(0.15, 22, 16), toon('#fff1d6', 0.85), [0, HC - 0.1, R * 0.62], [1.2, 0.85, 0.7], false);
+    for (const s of [-1, 1]) {
+      const patch = add(new THREE.SphereGeometry(0.08, 16, 12), toon('#4a3326', 0.25), [0.105 * s, HC + 0.01, R * 0.9], [1, 1.45, 0.4], false);   // 目のまわり (ななめ)
+      patch.rotation.z = -0.35 * s;
+      add(new THREE.SphereGeometry(0.075, 16, 12), toon('#8a5f3a', 0.5), [0.245 * s, HC + 0.14, -0.02], [1, 1, 0.6]);   // 耳
+      add(new THREE.SphereGeometry(0.04, 12, 10), toon('#f0a8a0', 0.4), [0.248 * s, HC + 0.14, 0.02], [1, 1, 0.4], false); // 耳のなか
+    }
+    add(new THREE.SphereGeometry(0.03, 14, 10), toon('#1c1618', 0.1), [0, HC - 0.04, R * 1.0], [1.3, 0.9, 0.8], false);   // 鼻
     for (const s of [-1, 1]) {
       add(new THREE.SphereGeometry(0.052, 16, 12), toon('#241c20', 0.1), [0.1 * s, HC + 0.01, R * 0.95], [1, 1.3, 0.5], false);   // 目
       add(new THREE.SphereGeometry(0.016, 10, 8), toon('#ffffff', 0.6), [0.1 * s + 0.014, HC + 0.045, R * 0.99], [1, 1, 0.5], false); // 目の光
-      add(new THREE.SphereGeometry(0.05, 14, 10), toon('#ff9aa0', 0.3), [0.165 * s, HC - 0.075, R * 0.86], [1.2, 0.8, 0.4], false);   // ほほ
+      add(new THREE.SphereGeometry(0.05, 14, 10), toon('#ff9aa0', 0.3), [0.17 * s, HC - 0.07, R * 0.84], [1.2, 0.8, 0.4], false);   // ほほ
     }
-    const mouth = add(new THREE.TorusGeometry(0.05, 0.011, 8, 18, Math.PI), toon('#5a2a2a', 0.1), [0, HC - 0.075, R * 0.97], undefined, false);   // にっこり口
+    const mouth = add(new THREE.TorusGeometry(0.05, 0.011, 8, 18, Math.PI), toon('#5a2a2a', 0.1), [0, HC - 0.1, R * 0.97], undefined, false);   // にっこり口
     mouth.rotation.z = Math.PI;
     // ふとっちょのおなか (胴ぜんたいをまるく包む。ゆるキャラらしい寸胴)。時計はおなかの前に出す
     const spine = this.model.bones.spine, hips = this.model.bones.hips;
     const belly = new THREE.Mesh(new THREE.SphereGeometry(0.27, 28, 20), toon('#3fae70', 0.75)); belly.scale.set(1.3, 1.15, 1.15); belly.position.set(0, -0.02, 0.02); belly.castShadow = true;
     const bo = new THREE.Mesh(belly.geometry, outline); bo.scale.setScalar(1.02); belly.add(bo); spine.add(belly);
     const rump = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), toon('#4a3a2c', 0.2)); rump.scale.set(1.35, 0.8, 1.1); rump.position.set(0, -0.06, 0); hips.add(rump);
+    const tail = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 14), toon('#8a5f3a', 0.55)); tail.scale.set(0.9, 1.1, 1.2); tail.position.set(0, 0.0, -0.3); hips.add(tail);   // しっぽ
+    const stripe = new THREE.Mesh(new THREE.SphereGeometry(0.152, 18, 14, 0, Math.PI * 2, 1.0, 0.35), toon('#4a3326', 0.3)); stripe.scale.copy(tail.scale); stripe.position.copy(tail.position); hips.add(stripe);
     const clock = new THREE.Mesh(new THREE.CircleGeometry(0.12, 28), new THREE.MeshBasicMaterial({ map: clockTexture() }));
     clock.position.set(0, 0.0, 0.345); spine.add(clock);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.123, 0.013, 8, 28), toon('#e8584c', 0.3)); ring.position.copy(clock.position); spine.add(ring);
