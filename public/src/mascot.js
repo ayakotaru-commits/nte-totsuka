@@ -7,6 +7,9 @@ import { makeCharacter } from './character.js';
 import { H } from './terrain.js';
 
 export const MASCOT_NAME = 'トツカ丸';
+const LEG_S = 0.6;     // 脚の縦の倍率 (短足)
+const DROP = (0.41 + 0.41 + 0.08) * (1 - LEG_S);   // 脚を縮めた分、腰を下げる高さ (m)
+const NECK = 0.15;     // 首をうずめる深さ (m。頭をおなかの上へ沈める)
 const NEAR = 7;        // この距離 (m) に入ると、こちらを向いて手を振る
 const LINES = [
   'こんにちは！ ぼく、たぬきのトツカ丸。戸塚の駅前でみんなを待ってるよ',
@@ -40,6 +43,7 @@ export class Mascot {
     this.homeYaw = face ? Math.atan2(face[0] - at[0], face[1] - at[1]) : 0;
     this.yaw = this.homeYaw;
     this.t = 0; this.say = 0; this.lineNo = 0; this.near = false; this.cool = 0;
+    this.neckY = this.model.bones.neck.position.y;
     this._dress();
     this.root.position.set(this.x, this.ground(), this.z);
     this.root.rotation.y = this.yaw;
@@ -48,7 +52,7 @@ export class Mascot {
     const el = document.createElement('div'); el.className = 'mascot-say';
     el.innerHTML = '<b></b><span></span>'; el.firstChild.textContent = MASCOT_NAME;
     this.el = el; this.sayEl = el.lastChild;
-    this.label = new CSS2DObject(el); this.label.position.set(0, 2.75, 0);
+    this.label = new CSS2DObject(el); this.label.position.set(0, 2.75 - DROP - NECK, 0);
     this.root.add(this.label);
   }
 
@@ -97,6 +101,8 @@ export class Mascot {
     const clock = new THREE.Mesh(new THREE.CircleGeometry(0.12, 28), new THREE.MeshBasicMaterial({ map: clockTexture() }));
     clock.position.set(0, 0.0, 0.345); spine.add(clock);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.123, 0.013, 8, 28), toon('#e8584c', 0.3)); ring.position.copy(clock.position); spine.add(ring);
+    // 短足: 脚を縦に 0.6 倍 (横は 1.3 倍でむっちり)。足が浮かないよう、update() で腰を縮めた分だけ下げる
+    for (const th of [this.model.bones.thL, this.model.bones.thR]) th.scale.set(1.3, LEG_S, 1.3);
     // 腕は、おなかをよけて外へ出す
     this.model.bones.shL.position.x = 0.3; this.model.bones.shR.position.x = -0.3;
     // 腰の帯 (旅人の袴風にしない。ズボンは濃い茶)
@@ -117,6 +123,8 @@ export class Mascot {
     this.yaw += dy * Math.min(1, dt * 5);
     this.root.rotation.y = this.yaw;
     this.model.update(dt, 0, true, 0);
+    this.model.bones.hips.position.y -= DROP;   // 短足
+    this.model.bones.neck.position.y = this.neckY - NECK;   // 首なし (基準の高さから)
     // 手を振る (近いとき) / 体をゆらす
     const b = this.model.bones, w = near ? 1 : 0;
     this.wave = (this.wave || 0) + (w - (this.wave || 0)) * Math.min(1, dt * 6);
