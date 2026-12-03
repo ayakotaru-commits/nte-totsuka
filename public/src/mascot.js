@@ -7,9 +7,10 @@ import { makeCharacter } from './character.js';
 import { H } from './terrain.js';
 
 export const MASCOT_NAME = 'トツカ丸';
-const LEG_S = 0.6;     // 脚の縦の倍率 (短足)
+const LEG_S = 0.42;     // 脚の縦の倍率 (短足)
 const DROP = (0.41 + 0.41 + 0.08) * (1 - LEG_S);   // 脚を縮めた分、腰を下げる高さ (m)
-const NECK = 0.25;     // 首をうずめる深さ (m。頭をおなかの上へ沈める)
+const NECK = 0.25;
+const LONG = 0.2;      // 胴長: 上半身を持ち上げる高さ (m。おなかを縦に伸ばす)     // 首をうずめる深さ (m。頭をおなかの上へ沈める)
 const NEAR = 7;        // この距離 (m) に入ると、こちらを向いて手を振る
 const LINES = [
   'こんにちは！ ぼく、たぬきのトツカ丸。戸塚の駅前でみんなを待ってるよ',
@@ -52,7 +53,7 @@ export class Mascot {
     const el = document.createElement('div'); el.className = 'mascot-say';
     el.innerHTML = '<b></b><span></span>'; el.firstChild.textContent = MASCOT_NAME;
     this.el = el; this.sayEl = el.lastChild;
-    this.label = new CSS2DObject(el); this.label.position.set(0, 2.75 - DROP - NECK, 0);
+    this.label = new CSS2DObject(el); this.label.position.set(0, 2.75 - DROP - NECK + LONG, 0);
     this.root.add(this.label);
   }
 
@@ -95,21 +96,39 @@ export class Mascot {
     mouth.rotation.z = Math.PI;
     // ふとっちょのおなか (胴ぜんたいをまるく包む。ゆるキャラらしい寸胴)。時計はおなかの前に出す
     const spine = this.model.bones.spine, hips = this.model.bones.hips;
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.27, 28, 20), toon('#3fae70', 0.75)); belly.scale.set(1.3, 1.15, 1.15); belly.position.set(0, -0.02, 0.02); belly.castShadow = true;
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.27, 28, 20), toon('#86d9ab', 0.8)); belly.scale.set(1.3, 1.52, 1.15); belly.position.set(0, -0.12, 0.02); belly.castShadow = true;
     const bo = new THREE.Mesh(belly.geometry, outline); bo.scale.setScalar(1.02); belly.add(bo); spine.add(belly);
     const rump = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), toon('#4a3a2c', 0.2)); rump.scale.set(1.35, 0.8, 1.1); rump.position.set(0, -0.06, 0); hips.add(rump);
     const tail = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 14), toon('#8a5f3a', 0.55)); tail.scale.set(0.9, 1.1, 1.2); tail.position.set(0, 0.0, -0.3); hips.add(tail);   // しっぽ
     const stripe = new THREE.Mesh(new THREE.SphereGeometry(0.152, 18, 14, 0, Math.PI * 2, 1.0, 0.35), toon('#4a3326', 0.3)); stripe.scale.copy(tail.scale); stripe.position.copy(tail.position); hips.add(stripe);
     const clock = new THREE.Mesh(new THREE.CircleGeometry(0.12, 28), new THREE.MeshBasicMaterial({ map: clockTexture() }));
-    clock.position.set(0, 0.0, 0.345); spine.add(clock);
+    clock.position.set(0, -0.06, 0.345); spine.add(clock);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.123, 0.013, 8, 28), toon('#e8584c', 0.3)); ring.position.copy(clock.position); spine.add(ring);
+    spine.position.y += LONG;   // 胴長: 上半身 (おなか・頭・腕) を持ち上げ、おなかを縦に伸ばした
+    // 可愛い服: おなかは淡いミントに白い水玉、首元に赤いリボン。手と脚はたぬきの茶色 (毛皮)
+    const white = toon('#ffffff', 0.9);
+    [[-0.2, 0.15, 0.26], [0.22, 0.12, 0.24], [-0.05, -0.2, 0.33], [0.2, -0.17, 0.28], [-0.22, -0.12, 0.25], [0.0, 0.2, 0.27], [-0.15, -0.33, 0.27], [0.12, -0.35, 0.28]].forEach(([x, y, z]) => {
+      const d = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), white); d.scale.set(1, 1, 0.3);
+      const k = Math.hypot(x / 0.351, (y + 0.12 - 0.12) / 0.4); // 球の表面に合わせて前へ出す
+      d.position.set(x, y - 0.12 + 0.12, 0.02 + 0.3 * Math.sqrt(Math.max(0.08, 1 - k * k)) ); spine.add(d);
+    });
+    const red = toon('#e8584c', 0.5);
+    for (const sd of [-1, 1]) {   // リボン (左右のはね)
+      const w = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), red); w.scale.set(1.4, 0.8, 0.6); w.position.set(0.075 * sd, 0.265, 0.2); w.rotation.z = -0.3 * sd; spine.add(w);
+    }
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), red); knot.position.set(0, 0.265, 0.215); spine.add(knot);
+    const fur = toon('#8a5f3a', 0.55), paw = toon('#8a5f3a', 0.55);
+    const recolor = (bone, test, mat) => bone.traverse((o) => { if (o.isMesh && o.material && o.material.color && o.material.side !== THREE.BackSide && test(o.material.color.getHexString())) o.material = mat; });
+    for (const th of [this.model.bones.thL, this.model.bones.thR]) recolor(th, (h) => h === '23252c', fur);
+    const sleeve = toon('#86d9ab', 0.8);
+    for (const sh of [this.model.bones.shL, this.model.bones.shR]) { recolor(sh, (h) => h === 'f6d9c6', paw); recolor(sh, (h) => h === '2f8f5b', sleeve); }
     // 短足: 脚を縦に 0.6 倍 (横は 1.3 倍でむっちり)。足が浮かないよう、update() で腰を縮めた分だけ下げる
-    for (const th of [this.model.bones.thL, this.model.bones.thR]) th.scale.set(1.3, LEG_S, 1.3);
+    for (const th of [this.model.bones.thL, this.model.bones.thR]) th.scale.set(1.4, LEG_S, 1.4);
     // 腕も短く太く (縦 0.6 倍・横 1.5 倍。肘は曲げないので、ゆがまない)
     for (const sh of [this.model.bones.shL, this.model.bones.shR]) sh.scale.set(1.5, 0.6, 1.5);
     // 腕は、おなかをよけて外へ出す
     // 付け根はおなかの中 (球の内側) に入れて、腕がおなかの横から生えるようにする
-    this.model.bones.shL.position.set(0.27, -0.04, 0); this.model.bones.shR.position.set(-0.27, -0.04, 0);
+    this.model.bones.shL.position.set(0.25, -0.1, 0); this.model.bones.shR.position.set(-0.25, -0.1, 0);
     // 腰の帯 (旅人の袴風にしない。ズボンは濃い茶)
   }
 
