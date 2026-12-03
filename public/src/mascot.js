@@ -9,7 +9,7 @@ import { H } from './terrain.js';
 export const MASCOT_NAME = 'トツカ丸';
 const LEG_S = 0.6;     // 脚の縦の倍率 (短足)
 const DROP = (0.41 + 0.41 + 0.08) * (1 - LEG_S);   // 脚を縮めた分、腰を下げる高さ (m)
-const NECK = 0.15;     // 首をうずめる深さ (m。頭をおなかの上へ沈める)
+const NECK = 0.25;     // 首をうずめる深さ (m。頭をおなかの上へ沈める)
 const NEAR = 7;        // この距離 (m) に入ると、こちらを向いて手を振る
 const LINES = [
   'こんにちは！ ぼく、たぬきのトツカ丸。戸塚の駅前でみんなを待ってるよ',
@@ -61,7 +61,8 @@ export class Mascot {
   // 頭を着ぐるみの頭に取り替え、胸に時計をつける
   _dress() {
     const head = this.model.bones.head, chest = this.model.bones.chest;
-    for (const c of head.children) c.visible = false;          // もとの顔・髪・ポニーテールを隠す
+    for (const c of head.children) c.visible = false;
+    for (const b of [this.model.bones.neck, this.model.bones.chest, this.model.bones.spine]) for (const c of b.children) if (c.isMesh) c.visible = false;   // 首・襟・胸・腰まわりの元の形を隠す (おなかで包む)          // もとの顔・髪・ポニーテールを隠す
     const toon = (c, e = 0.25) => new THREE.MeshToonMaterial({ color: c, emissive: new THREE.Color(c).multiplyScalar(e) });
     const outline = new THREE.MeshBasicMaterial({ color: '#2a2018', side: THREE.BackSide });
     const hg = new THREE.Group(); hg.scale.setScalar(1.3); head.add(hg);   // 頭ぜんたいをさらに大きく (ゆるキャラらしく 頭でっかち)
@@ -78,15 +79,16 @@ export class Mascot {
     // たぬき: 口まわりのクリーム色・目のまわりの黒い模様・丸い耳・黒い鼻
     add(new THREE.SphereGeometry(0.15, 22, 16), toon('#fff1d6', 0.85), [0, HC - 0.1, R * 0.62], [1.2, 0.85, 0.7], false);
     for (const s of [-1, 1]) {
-      const patch = add(new THREE.SphereGeometry(0.08, 16, 12), toon('#4a3326', 0.25), [0.105 * s, HC + 0.01, R * 0.9], [1, 1.45, 0.4], false);   // 目のまわり (ななめ)
-      patch.rotation.z = -0.35 * s;
+      const patch = add(new THREE.SphereGeometry(0.058, 16, 12), toon('#7a5640', 0.45), [0.115 * s, HC - 0.01, R * 0.9], [1, 1.25, 0.4], false);   // 目のまわり (ななめ)
+      patch.rotation.z = -0.25 * s;
       add(new THREE.SphereGeometry(0.075, 16, 12), toon('#8a5f3a', 0.5), [0.245 * s, HC + 0.14, -0.02], [1, 1, 0.6]);   // 耳
       add(new THREE.SphereGeometry(0.04, 12, 10), toon('#f0a8a0', 0.4), [0.248 * s, HC + 0.14, 0.02], [1, 1, 0.4], false); // 耳のなか
     }
     add(new THREE.SphereGeometry(0.03, 14, 10), toon('#1c1618', 0.1), [0, HC - 0.04, R * 1.0], [1.3, 0.9, 0.8], false);   // 鼻
     for (const s of [-1, 1]) {
-      add(new THREE.SphereGeometry(0.052, 16, 12), toon('#241c20', 0.1), [0.1 * s, HC + 0.01, R * 0.95], [1, 1.3, 0.5], false);   // 目
-      add(new THREE.SphereGeometry(0.016, 10, 8), toon('#ffffff', 0.6), [0.1 * s + 0.014, HC + 0.045, R * 0.99], [1, 1, 0.5], false); // 目の光
+      add(new THREE.SphereGeometry(0.036, 16, 12), toon('#2a1f24', 0.1), [0.115 * s, HC - 0.01, R * 0.96], [1, 1.15, 0.5], false);   // 目
+      add(new THREE.SphereGeometry(0.017, 10, 8), toon('#ffffff', 1), [0.115 * s + 0.012, HC + 0.014, R * 1.0], [1, 1, 0.5], false);
+      add(new THREE.SphereGeometry(0.008, 8, 6), toon('#ffffff', 1), [0.115 * s - 0.011, HC - 0.022, R * 1.0], [1, 1, 0.5], false); // 小さい光 // 目の光
       add(new THREE.SphereGeometry(0.05, 14, 10), toon('#ff9aa0', 0.3), [0.17 * s, HC - 0.07, R * 0.84], [1.2, 0.8, 0.4], false);   // ほほ
     }
     const mouth = add(new THREE.TorusGeometry(0.05, 0.011, 8, 18, Math.PI), toon('#5a2a2a', 0.1), [0, HC - 0.1, R * 0.97], undefined, false);   // にっこり口
