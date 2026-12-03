@@ -78,10 +78,16 @@ export class Mascot {
     }
     const mouth = add(new THREE.TorusGeometry(0.05, 0.011, 8, 18, Math.PI), toon('#5a2a2a', 0.1), [0, HC - 0.075, R * 0.97], undefined, false);   // にっこり口
     mouth.rotation.z = Math.PI;
-    // 胸の時計 (前 = +z)
-    const clock = new THREE.Mesh(new THREE.CircleGeometry(0.105, 28), new THREE.MeshBasicMaterial({ map: clockTexture() }));
-    clock.position.set(0, 0.1, 0.113); chest.add(clock);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.012, 8, 28), toon('#e8584c', 0.3)); ring.position.copy(clock.position); chest.add(ring);
+    // ふとっちょのおなか (胴ぜんたいをまるく包む。ゆるキャラらしい寸胴)。時計はおなかの前に出す
+    const spine = this.model.bones.spine, hips = this.model.bones.hips;
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.27, 28, 20), toon('#3fae70', 0.75)); belly.scale.set(1.3, 1.15, 1.15); belly.position.set(0, -0.02, 0.02); belly.castShadow = true;
+    const bo = new THREE.Mesh(belly.geometry, outline); bo.scale.setScalar(1.02); belly.add(bo); spine.add(belly);
+    const rump = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), toon('#4a3a2c', 0.2)); rump.scale.set(1.35, 0.8, 1.1); rump.position.set(0, -0.06, 0); hips.add(rump);
+    const clock = new THREE.Mesh(new THREE.CircleGeometry(0.12, 28), new THREE.MeshBasicMaterial({ map: clockTexture() }));
+    clock.position.set(0, 0.0, 0.345); spine.add(clock);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.123, 0.013, 8, 28), toon('#e8584c', 0.3)); ring.position.copy(clock.position); spine.add(ring);
+    // 腕は、おなかをよけて外へ出す
+    this.model.bones.shL.position.x = 0.3; this.model.bones.shR.position.x = -0.3;
     // 腰の帯 (旅人の袴風にしない。ズボンは濃い茶)
   }
 
@@ -103,8 +109,9 @@ export class Mascot {
     // 手を振る (近いとき) / 体をゆらす
     const b = this.model.bones, w = near ? 1 : 0;
     this.wave = (this.wave || 0) + (w - (this.wave || 0)) * Math.min(1, dt * 6);
-    b.shR.rotation.set(0, 0, -(0.05 + this.wave * (2.55 + Math.sin(this.t * 9) * 0.18)));
+    b.shR.rotation.set(0, 0, -(0.3 + this.wave * (2.55 + Math.sin(this.t * 9) * 0.18)));
     b.elR.rotation.set(0, 0, 0);
+    b.shL.rotation.z = 0.3 + Math.sin(this.t * 1.6) * 0.03;   // 左手はおなかの横でぷらぷら
     b.head.rotation.z = Math.sin(this.t * 1.6) * 0.05 + this.wave * Math.sin(this.t * 3.2) * 0.07;
     b.head.rotation.x = this.wave * 0.06;
   }
